@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, SESSION_EXPIRED_FLAG } from '../../context/AuthContext';
 
 export type UserRoleType = 'Super Admin' | 'Tuition Admin' | 'Admin' | 'Staff';
 
@@ -17,9 +17,6 @@ interface RoleConfig {
   idLabel: string;
   placeholder: string;
   helperText: string;
-  demoUsername: string;
-  demoPassword: string;
-  demoLabel: string;
 }
 
 const ROLES: RoleConfig[] = [
@@ -32,9 +29,6 @@ const ROLES: RoleConfig[] = [
     idLabel: 'Super Admin ID / Username / Email',
     placeholder: 'e.g. superadmin, superadmin@edupye.com, or SA-001',
     helperText: 'Full enterprise control, security audit & central governance',
-    demoUsername: 'superadmin',
-    demoPassword: 'Password123!',
-    demoLabel: 'superadmin (SA-001)',
   },
   {
     id: 'Tuition Admin',
@@ -45,9 +39,6 @@ const ROLES: RoleConfig[] = [
     idLabel: 'Tuition Admin ID / Username / Email',
     placeholder: 'e.g. tuitionadmin, tuitionadmin@edupye.com, or TAD-001',
     helperText: 'EduPye Tuition operations, teacher verification, student codes & programs',
-    demoUsername: 'tuitionadmin',
-    demoPassword: 'Password123!',
-    demoLabel: 'tuitionadmin (TAD-001)',
   },
   {
     id: 'Admin',
@@ -58,9 +49,6 @@ const ROLES: RoleConfig[] = [
     idLabel: 'Admin ID / Username / Email',
     placeholder: 'e.g. admin, admin@edupye.com, or ADM-001',
     helperText: 'Departmental management, reporting & staff account oversight',
-    demoUsername: 'admin',
-    demoPassword: 'Password123!',
-    demoLabel: 'admin (ADM-001)',
   },
   {
     id: 'Staff',
@@ -71,9 +59,6 @@ const ROLES: RoleConfig[] = [
     idLabel: 'Staff ID / Username / Email',
     placeholder: 'e.g. staff, staff@edupye.com, or STF-001',
     helperText: 'Daily workflow execution, tasks, CRM & permitted enterprise tools',
-    demoUsername: 'staff',
-    demoPassword: 'Password123!',
-    demoLabel: 'staff (STF-001)',
   },
 ];
 
@@ -87,7 +72,13 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const [username, setUsername] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  // Explain why the user is back on the sign-in page after the server ended their session.
+  const [error, setError] = useState<string | null>(() =>
+    sessionStorage.getItem(SESSION_EXPIRED_FLAG) ? 'Your session has ended. Please sign in again.' : null,
+  );
+  useEffect(() => {
+    sessionStorage.removeItem(SESSION_EXPIRED_FLAG);
+  }, []);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Sync initialRole if it changes via routing
@@ -102,12 +93,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const handleRoleChange = (role: UserRoleType) => {
     if (role === selectedRole) return;
     setSelectedRole(role);
-    setError(null);
-  };
-
-  const handleFillDemo = (demoUser: string, demoPass: string) => {
-    setUsername(demoUser);
-    setPassword(demoPass);
     setError(null);
   };
 
@@ -588,83 +573,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             )}
           </button>
         </form>
-
-        {/* ── Quick Demo Credentials Assistance ── */}
-        <div
-          style={{
-            marginTop: '24px',
-            paddingTop: '18px',
-            borderTop: '1px solid #f1f5f9',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '10px',
-            }}
-          >
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: '#64748b',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}
-            >
-              Demo Credentials ({selectedRole})
-            </span>
-            <button
-              type="button"
-              id="autofill-demo-btn"
-              onClick={() => handleFillDemo(activeRoleConfig.demoUsername, activeRoleConfig.demoPassword)}
-              style={{
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '6px',
-                padding: '3px 8px',
-                fontSize: '11px',
-                fontWeight: 600,
-                color: '#2563eb',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                transition: 'background 0.15s ease',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = '#eef2ff')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = '#f8fafc')}
-            >
-              <i className="fas fa-magic" style={{ fontSize: '10px' }} />
-              <span>Autofill</span>
-            </button>
-          </div>
-
-          <div
-            style={{
-              background: '#f8fafc',
-              border: '1px solid #e9edf4',
-              borderRadius: '8px',
-              padding: '8px 12px',
-              fontSize: '12px',
-              color: '#475569',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <div>
-              <span style={{ fontWeight: 600, color: '#1e293b' }}>User ID: </span>
-              <code>{activeRoleConfig.demoUsername}</code>
-            </div>
-            <div>
-              <span style={{ fontWeight: 600, color: '#1e293b' }}>Pass: </span>
-              <code>{activeRoleConfig.demoPassword}</code>
-            </div>
-          </div>
-        </div>
 
         {/* Footer Security Badge */}
         <div

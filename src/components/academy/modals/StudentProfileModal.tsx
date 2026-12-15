@@ -6,6 +6,7 @@ interface StudentProfileModalProps {
   onClose: () => void;
   onOpenIdCard: (student: AdminStudentItem) => void;
   onOpenAssignBatch: (student: AdminStudentItem) => void;
+  onOpenDetails?: (student: AdminStudentItem) => void;
 }
 
 export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
@@ -13,6 +14,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
   onClose,
   onOpenIdCard,
   onOpenAssignBatch,
+  onOpenDetails,
 }) => {
   if (!student) return null;
 
@@ -301,6 +303,31 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
           >
             <i className="fas fa-id-card" style={{ color: '#2563EB' }} /> View Tuition ID Card
           </button>
+
+          {onOpenDetails && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenDetails(student);
+              }}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                border: '1px solid #CBD5E1',
+                backgroundColor: '#FFFFFF',
+                color: '#0F172A',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <i className="fas fa-history" style={{ color: '#2563EB' }} /> Full history
+            </button>
+          )}
 
           <button
             type="button"

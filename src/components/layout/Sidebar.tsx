@@ -37,8 +37,12 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
   ref,
 ) {
   const [userMenuOpen, setUserMenuOpen] = useState<boolean>(false);
-  const [cmsExpanded, setCmsExpanded] = useState<boolean>(true);
   const collapsed = isCollapsed && !isHoverExpanded;
+  const { user, logout, isSuperAdmin } = useAuth();
+  const displayName = user?.displayName || user?.username || 'Administrator';
+  const displayRole = user?.role || 'Administrator';
+  const displayEmail = user?.email || '';
+  const initial = (displayName[0] || 'U').toUpperCase();
 
   useEffect(() => {
     if (!userMenuOpen) return;
@@ -63,7 +67,7 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
       >
         <div className="logo">
           <span className="logo-text">E.</span>
-          <small>ERP</small>
+          <small>Admin</small>
           <Button
             className="collapse-toggle"
             onClick={onToggleCollapse}
@@ -94,7 +98,7 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
           {specialModules.map((item) => (
             <a
               key={item.id}
-              href="#"
+              href={item.path}
               className={`menu-item${item.id === activeModuleId ? ' active' : ''}`}
               title={collapsed ? item.name : undefined}
               onClick={(e) => {
@@ -114,133 +118,13 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
             )
           ) : (
             filteredModules.map((item) => {
-              if ([55, 56, 57, 58].includes(item.id)) return null;
-
-              if (item.id === 7) {
-                const isCmsParentActive = activeModuleId === 7 || activeModuleId === 55;
-                const isSubmenuVisible = !collapsed && (cmsExpanded || isCmsParentActive);
-                return (
-                  <div key={item.id} className="menu-group-wrapper" style={{ display: 'flex', flexDirection: 'column' }}>
-                    <a
-                      href="#"
-                      className={`menu-item${isCmsParentActive ? ' active' : ''}`}
-                      title={collapsed ? item.name : undefined}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setCmsExpanded((prev) => !prev);
-                        onSelectModule(7);
-                      }}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                        <i className={`fas ${item.icon || 'fa-layer-group'}`} />
-                        <span className="menu-label">{item.name}</span>
-                      </div>
-                      {!collapsed && (
-                        <i
-                          className={`fas fa-chevron-${isSubmenuVisible ? 'down' : 'right'}`}
-                          style={{
-                            fontSize: 10,
-                            color: isCmsParentActive ? '#2563eb' : '#94a3b8',
-                            width: 'auto',
-                            marginRight: 2,
-                            transition: 'transform 0.15s ease'
-                          }}
-                        />
-                      )}
-                    </a>
-
-                    {/* CMS Submenu: Landing Page Studio & Explore Opportunities */}
-                    {isSubmenuVisible && (
-                      <div
-                        className="sidebar-submenu"
-                        style={{
-                          paddingLeft: 10,
-                          marginTop: 3,
-                          marginBottom: 4,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 2,
-                          borderLeft: '2px solid #cbd5e1',
-                          marginLeft: 24,
-                          position: 'relative'
-                        }}
-                      >
-                        <a
-                          href="#"
-                          className={`menu-item submenu-item${activeModuleId === 7 ? ' active' : ''}`}
-                          title="Landing Page Studio"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onSelectModule(7);
-                          }}
-                          style={{
-                            fontSize: 12.5,
-                            padding: '7px 10px',
-                            borderRadius: 8,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            position: 'relative'
-                          }}
-                        >
-                          <i
-                            className="fas fa-desktop"
-                            style={{
-                              fontSize: 13,
-                              width: 16,
-                              color: activeModuleId === 7 ? '#2563eb' : '#7a8aa0'
-                            }}
-                          />
-                          <span className="menu-label">Landing Page Studio</span>
-                        </a>
-
-                        <a
-                          href="#"
-                          className={`menu-item submenu-item${activeModuleId === 55 ? ' active' : ''}`}
-                          title="Explore Opportunities"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onSelectModule(55);
-                          }}
-                          style={{
-                            fontSize: 12.5,
-                            padding: '7px 10px',
-                            borderRadius: 8,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            position: 'relative'
-                          }}
-                        >
-                          <i
-                            className="fas fa-compass"
-                            style={{
-                              fontSize: 13,
-                              width: 16,
-                              color: activeModuleId === 55 ? '#2563eb' : '#7a8aa0'
-                            }}
-                          />
-                          <span className="menu-label">Explore Opportunities</span>
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                );
-              }
-
-              const isExternal = item.id === 11;
               const isAcademy = item.id === 33;
-              const externalHref = isExternal ? (import.meta.env.VITE_HUREMASO_URL || 'http://localhost:5173') : '#';
-
               return (
                 <a
                   key={item.id}
-                  href={externalHref}
-                  target={isExternal ? '_blank' : undefined}
-                  rel={isExternal ? 'noopener noreferrer' : undefined}
+                  href={item.path}
                   className={`menu-item${item.id === activeModuleId ? ' active' : ''}`}
-                  title={collapsed ? (isAcademy ? 'EduPye Academy — Tuition Management System' : isExternal ? `${item.name} (Opens in new tab)` : item.name) : undefined}
+                  title={collapsed ? item.name : undefined}
                   onClick={(e) => {
                     e.preventDefault();
                     onSelectModule(item.id);
@@ -253,12 +137,7 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
                       <span style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 500 }}>Tuition Management System</span>
                     </span>
                   ) : (
-                    <span className="menu-label" style={isExternal ? { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' } : undefined}>
-                      <span>{item.name}</span>
-                      {isExternal && !collapsed && (
-                        <i className="fas fa-external-link-alt" style={{ fontSize: '10px', opacity: 0.65, marginLeft: '6px' }} />
-                      )}
-                    </span>
+                    <span className="menu-label">{item.name}</span>
                   )}
                 </a>
               );
@@ -267,12 +146,6 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
         </nav>
 
         {(() => {
-          const { user, logout, isSuperAdmin } = useAuth();
-          const displayName = user?.displayName || user?.username || 'Executive User';
-          const displayRole = user?.role || 'ERP User';
-          const displayEmail = user?.email || 'user@curemaso.com';
-          const initial = (displayName[0] || 'U').toUpperCase();
-
           return (
             <div className="user-card">
               <div className="avatar">{initial}</div>
@@ -307,19 +180,6 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
                         </div>
                       </div>
                       <div className="user-dropdown-divider" />
-                      <button
-                        type="button"
-                        id="adminProfileMenuBtn"
-                        className="user-dropdown-item profile-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setUserMenuOpen(false);
-                          onSelectModule(2);
-                        }}
-                      >
-                        <i className="fas fa-user" />
-                        <span>Profile</span>
-                      </button>
                       <button
                         type="button"
                         className="user-dropdown-item signout-btn"

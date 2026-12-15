@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './apiConfig';
+import { apiFetch, apiRequest } from './apiClient';
 import { authService } from './auth.service';
 
 export interface AdminTeacherItem {
@@ -76,196 +76,115 @@ export interface AcademyFeePaymentItem {
   session: string;
 }
 
+/** Computed by the backend from batch fee structures and recorded fee payments (never estimated). */
 export interface AcademyFeeDefaulterItem {
   studentId: string;
   studentCode: string;
   studentName: string;
   email: string;
-  phone: string;
-  parentName: string;
-  parentPhone: string;
-  classGrade: string;
-  overdueMonth: string;
-  overdueAmount: number;
-  daysOverdue: number;
-  status: 'Partial' | 'Pending';
-}
-
-export interface StudentAttendanceRecordItem {
-  studentId: string;
-  studentCode: string;
-  studentName: string;
-  status: 'Present' | 'Absent' | 'Late' | 'Excused';
-  countTowardsQuota: boolean;
-  remarks?: string;
-}
-
-export interface AcademyAttendanceSessionItem {
-  _id?: string;
+  phone: string | null;
+  /** Parent or guardian details are not stored yet. */
+  parentName: string | null;
+  parentPhone: string | null;
+  classGrade: string | null;
   programId: string;
   programTitle: string;
-  sessionType: '1-on-1' | '1-to-N';
-  teacherId: string;
-  teacherCode: string;
-  teacherName: string;
-  date: string;
-  timeSlot: string;
-  sessionOutcome: 'Completed' | 'Rescheduled' | 'Cancelled';
-  source: 'Manual' | 'LiveClassroom';
-  session: string;
-  records: StudentAttendanceRecordItem[];
-}
-
-export interface AttendanceReportResponse {
-  success: boolean;
-  totalSessionsCount: number;
-  overallAttendancePercentage: string;
-  studentReports: Array<{
-    studentId: string;
-    studentCode: string;
-    studentName: string;
-    totalSessions: number;
-    presentCount: number;
-    absentCount: number;
-    lateCount: number;
-    excusedCount: number;
-    quotaConsumed: number;
-    attendancePercentage: number;
-  }>;
-  teacherReports: Array<{
-    teacherId: string;
-    teacherCode: string;
-    teacherName: string;
-    totalScheduledSessions: number;
-    completedSessions: number;
-    completed1on1: number;
-    completed1toN: number;
-    rescheduledOrCancelled: number;
-    totalTeachingHours: number;
-  }>;
+  overdueMonth: string;
+  overdueAmount: number;
+  /** Null when no due date can be worked out (e.g. a one-time fee for a batch with no start date). */
+  daysOverdue: number | null;
+  status: 'Partial' | 'Pending';
 }
 
 export interface AcademyDashboardKpis {
   totalStudents: number;
   certifiedTeachers: number;
   activeBatches: number;
-  pendingDues: number;
-  todayAttendanceRate: string;
-  totalPaidAmount: number;
+  /** Admin and Super Admin only; null for other roles. */
+  pendingDues: number | null;
+  /** Null when no programme class has ended today (India time). */
+  todayAttendanceRate: string | null;
+  /** Admin and Super Admin only; null for other roles. */
+  totalPaidAmount: number | null;
 }
 
-export interface AcademyExamItem {
-  _id: string;
-  programId: any;
-  programTitle: string;
-  subject: string;
+export interface ProgrammeReportHeader {
+  id: string;
   title: string;
-  testType: 'Weekly Test' | 'Chapter Assessment' | 'Mock Exam' | '1-on-1 Evaluation';
-  date: string;
-  maxMarks: number;
-  passingMarks: number;
-  session: string;
-  results: Array<{
-    studentId: string;
-    studentCode: string;
-    studentName: string;
-    marksObtained: number;
-    isAbsent: boolean;
-    remarks?: string;
-  }>;
-  createdAt?: string;
+  code: string;
+  subject?: string;
+  grade?: string;
+  status?: string;
 }
 
-export interface StudentProgressItem {
-  studentId: string;
-  studentCode: string;
-  studentName: string;
-  parentPhone: string;
-  grade: string;
-  rank?: number;
-  overallAcademicPercentage: number;
-  testsAppeared: number;
-  testsAbsent: number;
-  totalMarksEarned: number;
-  totalMaxMarks: number;
-  attendancePercentage: number;
-  sessionsPresent: number;
-  sessionsAbsent: number;
-  sessionsLate: number;
-  quotaConsumed: number;
-  totalScheduledSessions: number;
-  examDetails: Array<{
-    examId: string;
-    title: string;
-    testType: string;
-    date: string;
-    maxMarks: number;
-    passingMarks: number;
-    marksObtained: number;
-    isAbsent: boolean;
-    percentage: number;
-    status: string;
-  }>;
-}
-
-export interface StudentProgressResponse {
+export interface ProgrammeAttendanceReport {
   success: boolean;
-  program: {
+  program: ProgrammeReportHeader;
+  classesHeld: number;
+  classes: Array<{
     id: string;
     title: string;
-    subject: string;
-    grade: string;
-  };
-  studentsProgress: StudentProgressItem[];
+    teacherName: string | null;
+    startedAt: string | null;
+    endedAt: string | null;
+    durationMinutes: number | null;
+    /** 'teacher' = the teacher marked attendance; 'live_class_log' = taken from who joined the live class. */
+    source: 'teacher' | 'live_class_log';
+    present: number;
+    enrolled: number;
+  }>;
+  students: Array<{
+    id: string;
+    name: string;
+    email: string;
+    studentCode: string | null;
+    classesHeld: number;
+    classesAttended: number;
+    /** Null when no class has been held yet. */
+    attendancePercent: number | null;
+  }>;
 }
 
-export interface TutorPayrollCalculationItem {
-  payoutId: string | null;
-  teacherId: string;
-  teacherCode: string;
-  teacherName: string;
-  email: string;
-  month: string;
-  payoutType: 'Per-Session' | 'Monthly Retainer + Bonus';
-  ratePer1on1Session: number;
-  ratePerBatchSession: number;
-  fixedRetainer: number;
-  completed1on1Count: number;
-  completedBatchCount: number;
-  bonusAmount: number;
-  deductions: number;
-  netPayable: number;
-  status: 'Draft' | 'Paid';
-  paymentMode: string;
-  paidAt?: string | null;
-  session: string;
+export interface ProgrammeResultsReport {
+  success: boolean;
+  program: ProgrammeReportHeader;
+  assessments: Array<{
+    id: string;
+    title: string;
+    type: 'mcq_test' | 'assignment';
+    totalMarks: number | null;
+    dueDate: string | null;
+    status: string;
+    submissions: number;
+    /** Null until at least one submission is scored. */
+    averagePercent: number | null;
+  }>;
+  homework: Array<{ id: string; title: string; dueDate: string | null; submissions: number; graded: number }>;
+  students: Array<{
+    id: string;
+    name: string;
+    email: string;
+    studentCode: string | null;
+    workSubmitted: number;
+    scoredTests: number;
+    averagePercent: number | null;
+    homeworkGraded: number;
+  }>;
 }
 
-export interface AcademyTutorPayoutItem {
-  _id: string;
-  teacherId: any;
-  teacherCode: string;
-  teacherName: string;
-  month: string;
-  payoutType: 'Per-Session' | 'Monthly Retainer + Bonus';
-  ratePer1on1Session: number;
-  ratePerBatchSession: number;
-  fixedRetainer: number;
-  completed1on1Count: number;
-  completedBatchCount: number;
-  bonusAmount: number;
-  deductions: number;
-  netPayable: number;
-  status: 'Draft' | 'Paid';
-  paymentMode: string;
-  paidAt?: string;
-  remarks?: string;
-  session: string;
+export interface CreateTeacherResult {
+  success: boolean;
+  message: string;
+  /** True when the teacher was e-mailed a one-time link to set their password. */
+  setupLinkSent: boolean;
+  /** Returned once, only when the setup link could not be sent. */
+  temporaryPassword?: string;
+  teacher: { id: string; name: string; email: string; phone?: string; teacherCode: string; programId: string | null };
 }
 
 export interface AcademyExpenseItem {
   _id: string;
-  category: 'Rent & Utilities' | 'Study Material & Printing' | 'Tutor Payouts' | 'Software & Equipment' | 'Marketing' | 'Other';
+  category: 'Rent & Utilities' | 'Study Material & Printing' | 'Software & Equipment' | 'Marketing' | 'Other';
   title: string;
   amount: number;
   date: string;
@@ -273,7 +192,6 @@ export interface AcademyExpenseItem {
   paidTo: string;
   notes?: string;
   session: string;
-  tutorPayoutId?: string;
   createdAt?: string;
 }
 
@@ -283,13 +201,11 @@ export interface FinanceSummaryResponse {
   session: string;
   totalFeeIncome: number;
   totalCenterExpenses: number;
-  totalTutorPayouts: number;
   netSurplus: number;
   categoryBreakdown: Record<string, number>;
   transactionCounts: {
     feeReceipts: number;
     expenses: number;
-    tutorsPaid: number;
   };
 }
 
@@ -391,18 +307,6 @@ export interface AdminTuitionProgram {
   createdAt: string;
 }
 
-export interface AdminPayoutItem {
-  _id: string;
-  teacherId?: any;
-  teacherName?: string;
-  amount: number;
-  currency: string;
-  status: 'pending' | 'approved' | 'disbursed';
-  period?: string;
-  totalHours?: number;
-  createdAt: string;
-}
-
 export interface ComplianceRecordingItem {
   _id?: string;
   id?: string;
@@ -426,50 +330,9 @@ export interface ComplianceChatItem {
   expiresAt: string;
 }
 
-export interface EdupyeTransactionItem {
-  id: string;
-  receiptNumber: string;
-  studentName: string;
-  studentEmail?: string;
-  studentCode?: string;
-  teacherName: string;
-  teacherEmail?: string;
-  teacherCode?: string;
-  subject: string;
-  amount: number;
-  currency: string;
-  status: 'paid' | 'refunded' | 'pending';
-  paymentMethod: string;
-  createdAt: string;
-}
-
-export interface EdupyeAccountsData {
-  summary: {
-    totalGrossRevenue: number;
-    platformNetRevenue: number;
-    totalPaidTransactions: number;
-    totalEnrollments: number;
-    tuitionEnrollments: number;
-    courseEnrollments: number;
-    pendingPayoutsAmount: number;
-    pendingPayoutsCount: number;
-    approvedPayoutsAmount: number;
-    approvedPayoutsCount: number;
-    disbursedPayoutsAmount: number;
-    disbursedPayoutsCount: number;
-    currency: string;
-  };
-  recentTransactions: EdupyeTransactionItem[];
-  payoutsBreakdown: {
-    pendingReview: { count: number; amount: number };
-    approved: { count: number; amount: number };
-    disbursed: { count: number; amount: number };
-  };
-}
-
 export const tuitionAdminService = {
   async getTeachers(): Promise<AdminTeacherItem[]> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/teachers`, {
+    const res = await apiFetch(`/api/admin/tuition/teachers`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -480,7 +343,7 @@ export const tuitionAdminService = {
   },
 
   async verifyTeacher(id: string, status: 'approved' | 'rejected' | 'pending', notes?: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/teachers/${id}/verify`, {
+    const res = await apiFetch(`/api/admin/tuition/teachers/${id}/verify`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ status, notes }),
@@ -493,7 +356,7 @@ export const tuitionAdminService = {
   },
 
   async scheduleInterview(id: string, interviewDate: string, interviewNotes?: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/teachers/${id}/interview`, {
+    const res = await apiFetch(`/api/admin/tuition/teachers/${id}/interview`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ interviewDate, interviewNotes }),
@@ -506,7 +369,7 @@ export const tuitionAdminService = {
   },
 
   async acceptTeacher(id: string, notes?: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/teachers/${id}/accept`, {
+    const res = await apiFetch(`/api/admin/tuition/teachers/${id}/accept`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ notes }),
@@ -519,7 +382,7 @@ export const tuitionAdminService = {
   },
 
   async rejectTeacher(id: string, reason?: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/teachers/${id}/reject`, {
+    const res = await apiFetch(`/api/admin/tuition/teachers/${id}/reject`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ reason }),
@@ -532,7 +395,7 @@ export const tuitionAdminService = {
   },
 
   async getTeacherProfileVerification(teacherId: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/teachers/${teacherId}/profile-verification`, {
+    const res = await apiFetch(`/api/admin/tuition/teachers/${teacherId}/profile-verification`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -548,7 +411,7 @@ export const tuitionAdminService = {
     status: 'verified' | 'rejected',
     rejectionReason?: string
   ): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/teachers/${teacherId}/profile-verification/${section}/review`, {
+    const res = await apiFetch(`/api/admin/tuition/teachers/${teacherId}/profile-verification/${section}/review`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ status, rejectionReason }),
@@ -561,7 +424,7 @@ export const tuitionAdminService = {
   },
 
   async getStudents(): Promise<AdminStudentItem[]> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/students`, {
+    const res = await apiFetch(`/api/admin/tuition/students`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -569,6 +432,15 @@ export const tuitionAdminService = {
       throw new Error(data.message || 'Failed to fetch tuition students');
     }
     return data.students || [];
+  },
+
+  /** Adds an approved teacher (teachers can also register in EduPye and wait for approval). */
+  async createTeacher(payload: { name: string; email: string; phone?: string; programId?: string }): Promise<CreateTeacherResult> {
+    return apiRequest<CreateTeacherResult>('/api/admin/tuition/teachers', {
+      method: 'POST',
+      headers: authService.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
   },
 
   async createStudent(payload: {
@@ -587,8 +459,16 @@ export const tuitionAdminService = {
     address?: string;
     programId?: string;
     feePlan?: string;
-  }): Promise<{ success: boolean; message: string; student: AdminStudentItem }> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/students`, {
+  }): Promise<{
+    success: boolean;
+    message: string;
+    student: AdminStudentItem;
+    /** True when the student was e-mailed a one-time link to set their password. */
+    setupLinkSent?: boolean;
+    /** Returned once, only when no setup link could be sent (e.g. phone-only admission). */
+    temporaryPassword?: string;
+  }> {
+    const res = await apiFetch(`/api/admin/tuition/students`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -601,7 +481,7 @@ export const tuitionAdminService = {
   },
 
   async approveStudent(id: string, status: 'approved' | 'rejected' | 'pending', programId?: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/students/${id}/approve`, {
+    const res = await apiFetch(`/api/admin/tuition/students/${id}/approve`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ status, programId }),
@@ -613,8 +493,9 @@ export const tuitionAdminService = {
     return data;
   },
 
-  async getPrograms(): Promise<AdminTuitionProgram[]> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs`, {
+  /** Active (non-archived) programmes; pass true to include archived ones. */
+  async getPrograms(includeArchived = false): Promise<AdminTuitionProgram[]> {
+    const res = await apiFetch(`/api/admin/tuition/programs${includeArchived ? '?includeArchived=true' : ''}`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -625,7 +506,7 @@ export const tuitionAdminService = {
   },
 
   async createProgram(payload: Partial<AdminTuitionProgram>): Promise<AdminTuitionProgram> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs`, {
+    const res = await apiFetch(`/api/admin/tuition/programs`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -638,7 +519,7 @@ export const tuitionAdminService = {
   },
 
   async updateProgram(id: string, payload: Partial<AdminTuitionProgram>): Promise<AdminTuitionProgram> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs/${id}`, {
+    const res = await apiFetch(`/api/admin/tuition/programs/${id}`, {
       method: 'PUT',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -650,15 +531,13 @@ export const tuitionAdminService = {
     return data.program;
   },
 
-  async deleteProgram(id: string): Promise<void> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs/${id}`, {
-      method: 'DELETE',
-      headers: authService.getAuthHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to delete tuition program');
-    }
+  /**
+   * Removes a programme. One with students or class history is archived (kept, hidden from
+   * active lists); only an empty programme is deleted. The server says which happened.
+   */
+  async deleteProgram(id: string): Promise<{ archived: boolean; message: string }> {
+    const data = await apiRequest<{ archived: boolean; message: string }>(`/api/admin/tuition/programs/${id}`, { method: 'DELETE' });
+    return { archived: Boolean(data.archived), message: data.message };
   },
 
   async updateProgramRoster(
@@ -669,7 +548,7 @@ export const tuitionAdminService = {
       teacherSubjects?: Array<{ teacherId: string; subject: string }>;
     }
   ): Promise<AdminTuitionProgram> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs/${id}/roster`, {
+    const res = await apiFetch(`/api/admin/tuition/programs/${id}/roster`, {
       method: 'PUT',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -686,7 +565,7 @@ export const tuitionAdminService = {
     teacherIds: string[],
     teacherSubjects?: Array<{ teacherId: string; subject: string }>
   ): Promise<AdminTuitionProgram> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs/${id}/teachers`, {
+    const res = await apiFetch(`/api/admin/tuition/programs/${id}/teachers`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ teacherIds, teacherSubjects }),
@@ -699,7 +578,7 @@ export const tuitionAdminService = {
   },
 
   async removeTeacherFromProgram(id: string, teacherId: string): Promise<AdminTuitionProgram> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs/${id}/teachers/${teacherId}`, {
+    const res = await apiFetch(`/api/admin/tuition/programs/${id}/teachers/${teacherId}`, {
       method: 'DELETE',
       headers: authService.getAuthHeaders(),
     });
@@ -710,8 +589,9 @@ export const tuitionAdminService = {
     return data.program;
   },
 
-  async enrollStudents(id: string, studentIds: string[]): Promise<AdminTuitionProgram> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs/${id}/students`, {
+  /** Enrols students; the message says when a paid batch has no fee recorded for them yet (D-4). */
+  async enrollStudents(id: string, studentIds: string[]): Promise<{ program: AdminTuitionProgram; message: string }> {
+    const res = await apiFetch(`/api/admin/tuition/programs/${id}/students`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ studentIds }),
@@ -720,11 +600,11 @@ export const tuitionAdminService = {
     if (!res.ok || !data.success) {
       throw new Error(data.message || 'Failed to enroll students in program');
     }
-    return data.program;
+    return { program: data.program, message: data.message || '' };
   },
 
   async removeStudentFromProgram(id: string, studentId: string): Promise<AdminTuitionProgram> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/programs/${id}/students/${studentId}`, {
+    const res = await apiFetch(`/api/admin/tuition/programs/${id}/students/${studentId}`, {
       method: 'DELETE',
       headers: authService.getAuthHeaders(),
     });
@@ -735,63 +615,16 @@ export const tuitionAdminService = {
     return data.program;
   },
 
-  async getPayouts(): Promise<AdminPayoutItem[]> {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/tuition/payouts`, {
-        headers: authService.getAuthHeaders(),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) return [];
-      return data.payouts || [];
-    } catch {
-      return [];
-    }
-  },
-
-  async approvePayout(id: string, adminNotes?: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/payouts/${id}/approve`, {
-      method: 'POST',
-      headers: authService.getAuthHeaders(),
-      body: JSON.stringify({ adminNotes }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to approve payout');
-    }
-    return data;
-  },
-
   async getComplianceVault(): Promise<{ recordings: ComplianceRecordingItem[]; recentChatAudit: ComplianceChatItem[] }> {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/tuition/recordings`, {
-        headers: authService.getAuthHeaders(),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return { recordings: [], recentChatAudit: [] };
-      }
-      return {
-        recordings: data.recordings || [],
-        recentChatAudit: data.recentChatAudit || [],
-      };
-    } catch {
-      return { recordings: [], recentChatAudit: [] };
-    }
-  },
-
-  async getEdupyeAccounts(): Promise<EdupyeAccountsData> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/edupye-accounts`, {
-      headers: authService.getAuthHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to fetch EduPye accounts data');
-    }
-    return data;
+    const data = await apiRequest('/api/admin/tuition/recordings');
+    return {
+      recordings: data.recordings || [],
+      recentChatAudit: data.recentChatAudit || [],
+    };
   },
 
   async revokeUser(id: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/users/${id}/revoke`, {
+    const res = await apiFetch(`/api/admin/tuition/users/${id}/revoke`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
     });
@@ -803,7 +636,7 @@ export const tuitionAdminService = {
   },
 
   async restoreUser(id: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/users/${id}/restore`, {
+    const res = await apiFetch(`/api/admin/tuition/users/${id}/restore`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
     });
@@ -815,7 +648,7 @@ export const tuitionAdminService = {
   },
 
   async deleteUser(id: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/users/${id}`, {
+    const res = await apiFetch(`/api/admin/tuition/users/${id}`, {
       method: 'DELETE',
       headers: authService.getAuthHeaders(),
     });
@@ -827,7 +660,7 @@ export const tuitionAdminService = {
   },
 
   async getComplaints(): Promise<AdminComplaintItem[]> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/complaints`, {
+    const res = await apiFetch(`/api/admin/tuition/complaints`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -838,7 +671,7 @@ export const tuitionAdminService = {
   },
 
   async updateComplaint(id: string, payload: { status?: string; adminNote?: string; adminProgressNotes?: string }): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/tuition/complaints/${id}`, {
+    const res = await apiFetch(`/api/admin/tuition/complaints/${id}`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -851,7 +684,7 @@ export const tuitionAdminService = {
   },
 
   // ==========================================
-  // EDU PYE ACADEMY: FEES & ATTENDANCE
+  // EDU PYE ACADEMY: FEES
   // ==========================================
 
   async getFeeStructures(params?: { session?: string; className?: string; programId?: string }): Promise<AcademyFeeStructureItem[]> {
@@ -860,7 +693,7 @@ export const tuitionAdminService = {
     if (params?.className) q.set('className', params.className);
     if (params?.programId) q.set('programId', params.programId);
 
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/fees/structures?${q.toString()}`, {
+    const res = await apiFetch(`/api/admin/academy/fees/structures?${q.toString()}`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -871,7 +704,7 @@ export const tuitionAdminService = {
   },
 
   async createFeeStructure(payload: Partial<AcademyFeeStructureItem>): Promise<AcademyFeeStructureItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/fees/structures`, {
+    const res = await apiFetch(`/api/admin/academy/fees/structures`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -890,7 +723,7 @@ export const tuitionAdminService = {
     if (params?.programId) q.set('programId', params.programId);
     if (params?.status) q.set('status', params.status);
 
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/fees/payments?${q.toString()}`, {
+    const res = await apiFetch(`/api/admin/academy/fees/payments?${q.toString()}`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -914,7 +747,7 @@ export const tuitionAdminService = {
     session?: string;
     receiptNo?: string;
   }): Promise<{ success: boolean; message: string; payment: AcademyFeePaymentItem }> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/fees/payments`, {
+    const res = await apiFetch(`/api/admin/academy/fees/payments`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -927,7 +760,7 @@ export const tuitionAdminService = {
   },
 
   async getFeeDefaulters(session: string = '2026-27'): Promise<{ count: number; totalOverdueAmount: number; defaulters: AcademyFeeDefaulterItem[] }> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/fees/defaulters?session=${encodeURIComponent(session)}`, {
+    const res = await apiFetch(`/api/admin/academy/fees/defaulters?session=${encodeURIComponent(session)}`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -941,230 +774,25 @@ export const tuitionAdminService = {
     };
   },
 
-  async getAttendance(programId: string, date?: string, timeSlot?: string): Promise<{
-    attendance: AcademyAttendanceSessionItem | null;
-    prefill?: AcademyAttendanceSessionItem;
-    isExisting: boolean;
-  }> {
-    const q = new URLSearchParams({ programId });
-    if (date) q.set('date', date);
-    if (timeSlot) q.set('timeSlot', timeSlot);
-
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/attendance?${q.toString()}`, {
-      headers: authService.getAuthHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to fetch attendance');
-    }
-    return {
-      attendance: data.attendance || null,
-      prefill: data.prefill || undefined,
-      isExisting: Boolean(data.isExisting),
-    };
-  },
-
-  async saveAttendance(payload: Partial<AcademyAttendanceSessionItem>): Promise<{ success: boolean; message: string; attendance: AcademyAttendanceSessionItem }> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/attendance`, {
-      method: 'POST',
-      headers: authService.getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to save attendance');
-    }
-    return data;
-  },
-
-  async getAttendanceReport(params?: {
-    programId?: string;
-    teacherId?: string;
-    month?: string;
-    session?: string;
-  }): Promise<AttendanceReportResponse> {
-    const q = new URLSearchParams();
-    if (params?.programId && params.programId !== 'all') q.set('programId', params.programId);
-    if (params?.teacherId && params.teacherId !== 'all') q.set('teacherId', params.teacherId);
-    if (params?.month && params.month !== 'all') q.set('month', params.month);
-    if (params?.session) q.set('session', params.session);
-
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/attendance/report?${q.toString()}`, {
-      headers: authService.getAuthHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to fetch attendance report');
-    }
-    return data;
-  },
-
   async getAcademyDashboardKpis(session: string = '2026-27'): Promise<AcademyDashboardKpis> {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/academy/dashboard-kpis?session=${encodeURIComponent(session)}`, {
-        headers: authService.getAuthHeaders(),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return {
-          totalStudents: 0,
-          certifiedTeachers: 0,
-          activeBatches: 0,
-          pendingDues: 142500,
-          todayAttendanceRate: '96.4%',
-          totalPaidAmount: 0,
-        };
-      }
-      return data;
-    } catch {
-      return {
-        totalStudents: 0,
-        certifiedTeachers: 0,
-        activeBatches: 0,
-        pendingDues: 142500,
-        todayAttendanceRate: '96.4%',
-        totalPaidAmount: 0,
-      };
-    }
+    // No made-up fallback figures: a failed request is shown as an error.
+    return apiRequest<AcademyDashboardKpis>(`/api/admin/academy/dashboard-kpis?session=${encodeURIComponent(session)}`);
   },
 
   // ==========================================
-  // EXAMS & MARKS
+  // ACADEMIC REPORTS (read-only: teachers record attendance, tests and marks in the EduPye app)
   // ==========================================
 
-  async getExams(params?: { programId?: string; testType?: string; session?: string }): Promise<AcademyExamItem[]> {
-    const q = new URLSearchParams();
-    if (params?.programId && params.programId !== 'all') q.set('programId', params.programId);
-    if (params?.testType && params.testType !== 'all') q.set('testType', params.testType);
-    if (params?.session) q.set('session', params.session);
-
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/exams?${q.toString()}`, {
-      headers: authService.getAuthHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to fetch exams');
-    }
-    return data.exams || [];
+  async getAttendanceReport(programId: string): Promise<ProgrammeAttendanceReport> {
+    return apiRequest<ProgrammeAttendanceReport>(
+      `/api/admin/academy/reports/attendance?programId=${encodeURIComponent(programId)}`
+    );
   },
 
-  async createExam(payload: {
-    programId: string;
-    title: string;
-    testType?: string;
-    date: string;
-    maxMarks?: number;
-    passingMarks?: number;
-    session?: string;
-  }): Promise<AcademyExamItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/exams`, {
-      method: 'POST',
-      headers: authService.getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to create exam');
-    }
-    return data.exam;
-  },
-
-  async saveExamMarks(examId: string, results: Array<{
-    studentId: string;
-    studentCode: string;
-    studentName: string;
-    marksObtained: number;
-    isAbsent: boolean;
-    remarks?: string;
-  }>): Promise<AcademyExamItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/exams/${examId}/marks`, {
-      method: 'POST',
-      headers: authService.getAuthHeaders(),
-      body: JSON.stringify({ results }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to save exam marks');
-    }
-    return data.exam;
-  },
-
-  async getStudentProgress(programId: string, session?: string): Promise<StudentProgressResponse> {
-    const q = new URLSearchParams({ programId });
-    if (session) q.set('session', session);
-
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/exams/student-progress?${q.toString()}`, {
-      headers: authService.getAuthHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to fetch student progress');
-    }
-    return data;
-  },
-
-  // ==========================================
-  // TUTOR PAYROLL
-  // ==========================================
-
-  async calculatePayrollForMonth(month: string, session?: string): Promise<{
-    month: string;
-    totalTutors: number;
-    tutorCalculations: TutorPayrollCalculationItem[];
-  }> {
-    const q = new URLSearchParams({ month });
-    if (session) q.set('session', session);
-
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/payroll/calculate?${q.toString()}`, {
-      headers: authService.getAuthHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to calculate tutor payroll');
-    }
-    return data;
-  },
-
-  async getAcademyPayouts(params?: { month?: string; status?: string; session?: string }): Promise<AcademyTutorPayoutItem[]> {
-    const q = new URLSearchParams();
-    if (params?.month && params.month !== 'all') q.set('month', params.month);
-    if (params?.status && params.status !== 'all') q.set('status', params.status);
-    if (params?.session) q.set('session', params.session);
-
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/payroll?${q.toString()}`, {
-      headers: authService.getAuthHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to fetch tutor payouts');
-    }
-    return data.payouts || [];
-  },
-
-  async saveTutorPayout(payload: Partial<TutorPayrollCalculationItem>): Promise<AcademyTutorPayoutItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/payroll`, {
-      method: 'POST',
-      headers: authService.getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to save tutor payout');
-    }
-    return data.payout;
-  },
-
-  async payTutorPayout(id: string, payload: { paymentMode?: string; remarks?: string }): Promise<AcademyTutorPayoutItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/payroll/${id}/pay`, {
-      method: 'PATCH',
-      headers: authService.getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Failed to process tutor payment');
-    }
-    return data.payout;
+  async getResultsReport(programId: string): Promise<ProgrammeResultsReport> {
+    return apiRequest<ProgrammeResultsReport>(
+      `/api/admin/academy/reports/results?programId=${encodeURIComponent(programId)}`
+    );
   },
 
   // ==========================================
@@ -1177,7 +805,7 @@ export const tuitionAdminService = {
     if (params?.category && params.category !== 'all') q.set('category', params.category);
     if (params?.session) q.set('session', params.session);
 
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/expenses?${q.toString()}`, {
+    const res = await apiFetch(`/api/admin/academy/expenses?${q.toString()}`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -1188,7 +816,7 @@ export const tuitionAdminService = {
   },
 
   async createExpense(payload: Partial<AcademyExpenseItem>): Promise<AcademyExpenseItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/expenses`, {
+    const res = await apiFetch(`/api/admin/academy/expenses`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -1205,7 +833,7 @@ export const tuitionAdminService = {
     if (month) q.set('month', month);
     if (session) q.set('session', session);
 
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/finance/summary?${q.toString()}`, {
+    const res = await apiFetch(`/api/admin/academy/finance/summary?${q.toString()}`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -1224,7 +852,7 @@ export const tuitionAdminService = {
     if (params?.audience && params.audience !== 'all') q.set('audience', params.audience);
     if (params?.programId && params.programId !== 'all') q.set('programId', params.programId);
 
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/notices?${q.toString()}`, {
+    const res = await apiFetch(`/api/admin/academy/notices?${q.toString()}`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -1235,7 +863,7 @@ export const tuitionAdminService = {
   },
 
   async createNotice(payload: Partial<AcademyNoticeItem>): Promise<AcademyNoticeItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/notices`, {
+    const res = await apiFetch(`/api/admin/academy/notices`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -1248,7 +876,7 @@ export const tuitionAdminService = {
   },
 
   async deleteNotice(id: string): Promise<void> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/notices/${id}`, {
+    const res = await apiFetch(`/api/admin/academy/notices/${id}`, {
       method: 'DELETE',
       headers: authService.getAuthHeaders(),
     });
@@ -1267,7 +895,7 @@ export const tuitionAdminService = {
     if (params?.status && params.status !== 'all') q.set('status', params.status);
     if (params?.session) q.set('session', params.session);
 
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/enquiries?${q.toString()}`, {
+    const res = await apiFetch(`/api/admin/academy/enquiries?${q.toString()}`, {
       headers: authService.getAuthHeaders(),
     });
     const data = await res.json();
@@ -1278,7 +906,7 @@ export const tuitionAdminService = {
   },
 
   async createEnquiry(payload: Partial<AcademyEnquiryItem>): Promise<AcademyEnquiryItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/enquiries`, {
+    const res = await apiFetch(`/api/admin/academy/enquiries`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -1291,7 +919,7 @@ export const tuitionAdminService = {
   },
 
   async updateEnquiryStatus(id: string, payload: { status?: string; notes?: string }): Promise<AcademyEnquiryItem> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/enquiries/${id}/status`, {
+    const res = await apiFetch(`/api/admin/academy/enquiries/${id}/status`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),
@@ -1328,7 +956,7 @@ export const tuitionAdminService = {
       status: string;
     };
   }> {
-    const res = await fetch(`${API_BASE_URL}/api/admin/academy/enquiries/${id}/schedule-demo`, {
+    const res = await apiFetch(`/api/admin/academy/enquiries/${id}/schedule-demo`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(payload),

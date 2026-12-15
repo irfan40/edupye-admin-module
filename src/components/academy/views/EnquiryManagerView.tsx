@@ -137,7 +137,8 @@ export const EnquiryManagerView: React.FC<EnquiryManagerViewProps> = ({
     }
   };
 
-  const getFrontendClientBaseUrl = () => {
+  // The learner site address. Null when this build was not given VITE_MAIN_FRONTEND_URL (never guess a host).
+  const getFrontendClientBaseUrl = (): string | null => {
     const configuredUrl = (import.meta.env.VITE_MAIN_FRONTEND_URL as string | undefined)?.trim();
     if (configuredUrl) {
       return configuredUrl.replace(/\/+$/, '');
@@ -154,18 +155,19 @@ export const EnquiryManagerView: React.FC<EnquiryManagerViewProps> = ({
       }
     }
 
-    // Default to main EduPye platform in production
-    return 'https://pegpo-frontend-production.vercel.app';
+    return null;
   };
 
   const getStudentLink = (details: any) => {
     const base = getFrontendClientBaseUrl();
+    if (!base) return '';
     const token = details?.studentToken || activeDemoEnquiry?.studentToken;
     return token ? `${base}/demo-room/${token}` : `${base}/demo-room`;
   };
 
   const getTeacherLink = (details: any) => {
     const base = getFrontendClientBaseUrl();
+    if (!base) return '';
     const token = details?.teacherToken || activeDemoEnquiry?.teacherToken;
     return token ? `${base}/demo-room/${token}` : `${base}/demo-room`;
   };
@@ -204,8 +206,8 @@ export const EnquiryManagerView: React.FC<EnquiryManagerViewProps> = ({
         demoRoomId: enq.demoRoomId,
         studentToken: enq.studentToken,
         teacherToken: enq.teacherToken,
-        studentLink: `${base}/demo-room/${enq.studentToken}`,
-        teacherLink: `${base}/demo-room/${enq.teacherToken}`,
+        studentLink: base ? `${base}/demo-room/${enq.studentToken}` : '',
+        teacherLink: base ? `${base}/demo-room/${enq.teacherToken}` : '',
         subject: enq.demoSubject || enq.subjects?.[0] || 'General',
         scheduledAt: enq.demoScheduledAt,
         assignedTutor: {
@@ -1103,6 +1105,12 @@ export const EnquiryManagerView: React.FC<EnquiryManagerViewProps> = ({
                       Token: {demoSuccessDetails.studentToken}
                     </span>
                   </div>
+
+                  {!getFrontendClientBaseUrl() && (
+                    <div role="alert" style={{ padding: '8px 12px', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', fontSize: '12px' }}>
+                      The learner site address (VITE_MAIN_FRONTEND_URL) is not configured for this build, so demo links cannot be made. The tokens above are still valid.
+                    </div>
+                  )}
 
                   <p style={{ margin: 0, fontSize: '12px', color: '#15803D' }}>
                     Send this link to the student/parent. They can join the live SmartBoard room directly without creating an account.

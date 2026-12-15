@@ -1,0 +1,27 @@
+# Runs on every push and pull request. It only checks the code; it never deploys.
+# The Playwright admin suite (npm run test:qa) needs the backend repo beside this one, so it runs locally.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Credential scan (prints locations only, never values)
+        run: npm run scan:credentials
+      - name: Known vulnerabilities in dependencies
+        run: npm audit --audit-level=high
+      - name: Lint
+        run: npm run lint
+      - name: Type check and build
+        run: npm run build

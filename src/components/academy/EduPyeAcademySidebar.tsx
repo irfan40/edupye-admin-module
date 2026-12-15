@@ -17,7 +17,12 @@ export const EduPyeAcademySidebar: React.FC<EduPyeAcademySidebarProps> = ({
   academicSession,
   onSessionChange,
 }) => {
-  const { user } = useAuth();
+  const { user, isSuperAdmin, isAdmin } = useAuth();
+  const canSeeAdminOnly = isSuperAdmin || isAdmin;
+  const categories = ACADEMY_NAV_CATEGORIES.map((cat) => ({
+    ...cat,
+    items: cat.items.filter((item) => !item.adminOnly || canSeeAdminOnly),
+  })).filter((cat) => cat.items.length > 0);
   const displayName = user?.displayName || user?.username || 'Academy Director';
   const role = user?.role || 'Tuition Admin';
 
@@ -189,7 +194,7 @@ export const EduPyeAcademySidebar: React.FC<EduPyeAcademySidebarProps> = ({
         }}
         className="academy-sidebar-scroll"
       >
-        {ACADEMY_NAV_CATEGORIES.map((cat) => (
+        {categories.map((cat) => (
           <div key={cat.category} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             {/* Category Header Label */}
             <div

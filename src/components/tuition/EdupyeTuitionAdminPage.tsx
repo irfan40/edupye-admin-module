@@ -4,7 +4,6 @@ import {
   type AdminTeacherItem,
   type AdminStudentItem,
   type AdminTuitionProgram,
-  type AdminPayoutItem,
   type ComplianceRecordingItem,
   type ComplianceChatItem,
   type AdminComplaintItem,
@@ -17,20 +16,27 @@ import { TeacherVerificationDrawer } from './TeacherVerificationDrawer';
 
 interface EdupyeTuitionAdminPageProps {
   onNavigateDashboard?: () => void;
+  /** Opens the read-only student/teacher detail view (Phase 3). */
+  onOpenDetails?: (userId: string) => void;
+  /** Tab to open first (the Academy sidebar links straight to Complaints and Recordings). */
+  initialTab?: TabType;
 }
 
-type TabType = 'teachers' | 'students' | 'programs' | 'payouts-compliance' | 'complaints';
+type TabType = 'teachers' | 'students' | 'programs' | 'compliance' | 'complaints';
 
-export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ onNavigateDashboard }) => {
+export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ onNavigateDashboard, onOpenDetails, initialTab }) => {
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<TabType>('teachers');
+  const [activeTab, setActiveTab] = useState<TabType>(initialTab || 'teachers');
   const [loading, setLoading] = useState<boolean>(true);
 
   // Data states
   const [teachers, setTeachers] = useState<AdminTeacherItem[]>([]);
   const [students, setStudents] = useState<AdminStudentItem[]>([]);
   const [programs, setPrograms] = useState<AdminTuitionProgram[]>([]);
-  const [payouts, setPayouts] = useState<AdminPayoutItem[]>([]);
+  // Archived programmes (Phase 4: removal archives a programme that has students or history).
+  const [showArchivedPrograms, setShowArchivedPrograms] = useState(false);
+  const [archivedPrograms, setArchivedPrograms] = useState<AdminTuitionProgram[] | null>(null);
+  const [archivedError, setArchivedError] = useState<string | null>(null);
   const [recordings, setRecordings] = useState<ComplianceRecordingItem[]>([]);
   const [chatAudit, setChatAudit] = useState<ComplianceChatItem[]>([]);
   const [complaints, setComplaints] = useState<AdminComplaintItem[]>([]);
@@ -92,22 +98,31 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [tList, sList, pList, payList, vault, compList] = await Promise.all([
-        tuitionAdminService.getTeachers().catch(() => []),
-        tuitionAdminService.getStudents().catch(() => []),
-        tuitionAdminService.getPrograms().catch(() => []),
-        tuitionAdminService.getPayouts().catch(() => []),
-        tuitionAdminService.getComplianceVault().catch(() => ({ recordings: [], recentChatAudit: [] })),
-        tuitionAdminService.getComplaints().catch(() => []),
+      // Each list loads independently; failures are reported, never shown as empty lists (I-5).
+      const [tRes, sRes, pRes, vaultRes, compRes] = await Promise.allSettled([
+        tuitionAdminService.getTeachers(),
+        tuitionAdminService.getStudents(),
+        tuitionAdminService.getPrograms(),
+        tuitionAdminService.getComplianceVault(),
+        tuitionAdminService.getComplaints(),
       ]);
 
-      setTeachers(tList);
-      setStudents(sList);
-      setPrograms(pList);
-      setPayouts(payList);
-      setRecordings(vault.recordings || []);
-      setChatAudit(vault.recentChatAudit || []);
-      setComplaints(compList);
+      if (tRes.status === 'fulfilled') setTeachers(tRes.value);
+      if (sRes.status === 'fulfilled') setStudents(sRes.value);
+      if (pRes.status === 'fulfilled') setPrograms(pRes.value);
+      if (vaultRes.status === 'fulfilled') {
+        setRecordings(vaultRes.value.recordings || []);
+        setChatAudit(vaultRes.value.recentChatAudit || []);
+      }
+      if (compRes.status === 'fulfilled') setComplaints(compRes.value);
+
+      const labels = ['teachers', 'students', 'programs', 'recordings', 'complaints'];
+      const results = [tRes, sRes, pRes, vaultRes, compRes];
+      const failed = labels.filter((_, i) => results[i].status === 'rejected');
+      if (failed.length > 0) {
+        const firstError = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+        showToast(`Could not load ${failed.join(', ')}: ${firstError.reason?.message || 'request failed'}`, 'error');
+      }
     } catch (err: any) {
       showToast(err.message || 'Failed to load Tuition Operations data', 'error');
     } finally {
@@ -225,15 +240,15 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
 
   // Delete user handler
   const handleDeleteUser = async (id: string, name: string, role: string) => {
-    if (!window.confirm(`CAUTION: Are you sure you want to permanently delete ${role} account "${name}"? This removes their tuition requests, profile, and roster memberships.`)) {
+    if (!window.confirm(`Archive ${role} account "${name}"? They will no longer be able to sign in and will be removed from program rosters. Their records are kept and the account can be restored.`)) {
       return;
     }
     try {
       const res = await tuitionAdminService.deleteUser(id);
-      showToast(res.message || `Account for ${name} deleted successfully.`, 'success');
+      showToast(res.message || `Account for ${name} archived.`, 'success');
       loadData();
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete account.', 'error');
+      showToast(err.message || 'Failed to archive account.', 'error');
     }
   };
 
@@ -355,25 +370,37 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
     }
   };
 
-  const handleDeleteProgram = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to delete Tuition Program "${title}"?`)) return;
+  const loadArchivedPrograms = async () => {
+    setArchivedError(null);
     try {
-      await tuitionAdminService.deleteProgram(id);
-      showToast('Tuition Program deleted.', 'success');
-      loadData();
+      const all = await tuitionAdminService.getPrograms(true);
+      setArchivedPrograms(all.filter((p) => p.status === 'archived'));
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete program.', 'error');
+      setArchivedError(err.message || 'Could not load archived programmes.');
     }
   };
 
-  // Payout handler
-  const handleApprovePayout = async (id: string) => {
+  const handleRestoreProgram = async (prog: AdminTuitionProgram) => {
+    if (!window.confirm(`Restore programme "${prog.title}" as active?`)) return;
     try {
-      await tuitionAdminService.approvePayout(id, 'Approved by Tuition Admin via Portal');
-      showToast('Teacher payout approved.', 'success');
+      await tuitionAdminService.updateProgram(prog._id, { status: 'active' });
+      showToast('Programme restored.', 'success');
       loadData();
+      loadArchivedPrograms();
     } catch (err: any) {
-      showToast(err.message || 'Failed to approve payout.', 'error');
+      showToast(err.message || 'Could not restore the programme.', 'error');
+    }
+  };
+
+  const handleDeleteProgram = async (id: string, title: string) => {
+    if (!window.confirm(`Remove programme "${title}"?\n\nIf it has students or class history (attendance, exams, fees, homework) it is archived: kept, and hidden from active lists. Only an empty one is deleted permanently.`)) return;
+    try {
+      const res = await tuitionAdminService.deleteProgram(id);
+      showToast(res.message, 'success');
+      loadData();
+      if (showArchivedPrograms) loadArchivedPrograms();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to delete program.', 'error');
     }
   };
 
@@ -739,7 +766,7 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
 
         <button
           type="button"
-          onClick={() => { setActiveTab('payouts-compliance'); setSearch(''); }}
+          onClick={() => { setActiveTab('compliance'); setSearch(''); }}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -747,15 +774,15 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
             padding: '9px 18px',
             borderRadius: 8,
             border: 'none',
-            background: activeTab === 'payouts-compliance' ? 'linear-gradient(135deg, #1e3a8a, #7c3aed)' : 'transparent',
-            color: activeTab === 'payouts-compliance' ? '#ffffff' : '#64748b',
-            fontWeight: activeTab === 'payouts-compliance' ? 700 : 500,
+            background: activeTab === 'compliance' ? 'linear-gradient(135deg, #1e3a8a, #7c3aed)' : 'transparent',
+            color: activeTab === 'compliance' ? '#ffffff' : '#64748b',
+            fontWeight: activeTab === 'compliance' ? 700 : 500,
             fontSize: 13,
             cursor: 'pointer',
           }}
         >
           <i className="fas fa-shield-alt" />
-          <span>Payouts &amp; 1-Year Compliance Vault</span>
+          <span>1-Year Compliance Vault</span>
         </button>
       </div>
 
@@ -1044,6 +1071,16 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
                             </td>
                             <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                {onOpenDetails && (
+                                  <Button
+                                    variant="outline"
+                                    style={{ padding: '5px 9px', fontSize: 12 }}
+                                    onClick={() => onOpenDetails(t.id)}
+                                    title="Programs, payments, enrolments and history"
+                                  >
+                                    <i className="fas fa-id-badge" style={{ marginRight: 4 }} /> Details
+                                  </Button>
+                                )}
                                 <Button
                                   variant="outline"
                                   style={{ padding: '5px 9px', fontSize: 12, borderColor: '#d97706', color: '#b45309', background: '#fffbeb' }}
@@ -1335,6 +1372,16 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
                             </td>
                             <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                {onOpenDetails && (
+                                  <Button
+                                    variant="outline"
+                                    style={{ padding: '5px 9px', fontSize: 12 }}
+                                    onClick={() => onOpenDetails(s.id)}
+                                    title="Programs, payments, enrolments and history"
+                                  >
+                                    <i className="fas fa-id-badge" style={{ marginRight: 4 }} /> Details
+                                  </Button>
+                                )}
                                 <Button
                                   variant={isApproved ? 'outline' : 'primary'}
                                   style={{ padding: '5px 10px', fontSize: 12 }}
@@ -1403,10 +1450,46 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
                   <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Active Tuition Programs</h3>
                   <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b' }}>Configure multi-student programs, schedules, and paired educators</p>
                 </div>
-                <Button variant="primary" onClick={handleOpenCreateProgram}>
-                  <i className="fas fa-plus" style={{ marginRight: 6 }} /> Create Tuition Program
-                </Button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      const next = !showArchivedPrograms;
+                      setShowArchivedPrograms(next);
+                      if (next) loadArchivedPrograms();
+                    }}
+                  >
+                    <i className="fas fa-archive" style={{ marginRight: 6 }} /> {showArchivedPrograms ? 'Hide archived' : 'Show archived'}
+                  </Button>
+                  <Button variant="primary" onClick={handleOpenCreateProgram}>
+                    <i className="fas fa-plus" style={{ marginRight: 6 }} /> Create Tuition Program
+                  </Button>
+                </div>
               </div>
+
+              {showArchivedPrograms && (
+                <div style={{ marginBottom: 16, padding: 14, borderRadius: 12, border: '1px dashed #cbd5e1', background: '#f8fafc' }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>Archived programmes</div>
+                  {archivedError ? (
+                    <div role="alert" style={{ fontSize: 13, color: '#b91c1c' }}>{archivedError}</div>
+                  ) : archivedPrograms === null ? (
+                    <div style={{ fontSize: 13, color: '#64748b' }}>Loading…</div>
+                  ) : archivedPrograms.length === 0 ? (
+                    <div style={{ fontSize: 13, color: '#64748b' }}>No archived programmes.</div>
+                  ) : (
+                    archivedPrograms.map((p) => (
+                      <div key={p._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #e2e8f0' }}>
+                        <span style={{ fontSize: 13, color: '#334155' }}>
+                          <strong>{p.title}</strong> · {p.code} · {(p.enrolledStudentIds || []).length} students
+                        </span>
+                        <Button variant="outline" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => handleRestoreProgram(p)}>
+                          Restore
+                        </Button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 }}>
                 {programs.map((prog) => (
@@ -1565,6 +1648,8 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
                         variant="outline"
                         style={{ padding: '5px 10px', fontSize: 12, color: '#dc2626', borderColor: '#fca5a5' }}
                         onClick={() => handleDeleteProgram(prog._id, prog.title)}
+                        title="Remove (archives it when it has students or history)"
+                        aria-label={`Remove programme ${prog.title}`}
                       >
                         <i className="fas fa-trash-alt" />
                       </Button>
@@ -1825,86 +1910,9 @@ export const EdupyeTuitionAdminPage: React.FC<EdupyeTuitionAdminPageProps> = ({ 
             </div>
           )}
 
-          {/* TAB 5: PAYOUTS & 1-YEAR COMPLIANCE VAULT */}
-          {activeTab === 'payouts-compliance' && (
+          {/* TAB 5: 1-YEAR COMPLIANCE VAULT (teacher pay is not tracked in EduPye) */}
+          {activeTab === 'compliance' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              {/* Payouts Section */}
-              <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-                <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Teacher Payouts &amp; Approvals</h3>
-                    <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b' }}>Review pending teacher compensations and disburse funds</p>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
-                    Total Records: <strong>{payouts.length}</strong>
-                  </div>
-                </div>
-
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                    <thead>
-                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left' }}>
-                        <th style={{ padding: '12px 16px', fontWeight: 600 }}>Teacher</th>
-                        <th style={{ padding: '12px 16px', fontWeight: 600 }}>Period / Hours</th>
-                        <th style={{ padding: '12px 16px', fontWeight: 600 }}>Amount</th>
-                        <th style={{ padding: '12px 16px', fontWeight: 600 }}>Status</th>
-                        <th style={{ padding: '12px 16px', fontWeight: 600, textAlign: 'right' }}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {payouts.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} style={{ padding: '32px 16px', textAlign: 'center', color: '#64748b' }}>
-                            No pending teacher payouts.
-                          </td>
-                        </tr>
-                      ) : (
-                        payouts.map((pay) => (
-                          <tr key={pay._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '12px 16px', fontWeight: 600, color: '#0f172a' }}>
-                              {pay.teacherName || pay.teacherId?.name || 'Educator'}
-                            </td>
-                            <td style={{ padding: '12px 16px', color: '#64748b' }}>
-                              {pay.period || 'Current Billing Cycle'} ({pay.totalHours || 0} hrs)
-                            </td>
-                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0f172a' }}>
-                              {pay.currency} {pay.amount.toLocaleString()}
-                            </td>
-                            <td style={{ padding: '12px 16px' }}>
-                              <span
-                                style={{
-                                  padding: '3px 8px',
-                                  borderRadius: 10,
-                                  fontSize: 11,
-                                  fontWeight: 700,
-                                  background: pay.status === 'approved' ? '#dcfce7' : (pay.status === 'disbursed' ? '#eff6ff' : '#fef3c7'),
-                                  color: pay.status === 'approved' ? '#15803d' : (pay.status === 'disbursed' ? '#1d4ed8' : '#b45309'),
-                                }}
-                              >
-                                {pay.status.toUpperCase()}
-                              </span>
-                            </td>
-                            <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                              {pay.status === 'pending' ? (
-                                <Button
-                                  variant="primary"
-                                  style={{ padding: '5px 12px', fontSize: 12 }}
-                                  onClick={() => handleApprovePayout(pay._id)}
-                                >
-                                  Approve Payout
-                                </Button>
-                              ) : (
-                                <span style={{ fontSize: 12, color: '#64748b' }}>Completed</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
               {/* Compliance Vault: 365-Day Recording & Chat Archive */}
               <div style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
                 <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

@@ -52,10 +52,11 @@ export const LandingContentEditor: React.FC = () => {
         setContent(DEFAULT_LANDING_CONTENT);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not reach backend API';
+      // The live content did not load: say so and block publishing, so the placeholder
+      // defaults on screen can never be saved over the real page.
+      const msg = err instanceof Error ? err.message : 'Could not load the landing page content.';
       setFetchWarning(msg);
-      showToast('Could not reach backend API; loaded baseline EduPye defaults.', 'info');
-      setContent((prev) => prev || DEFAULT_LANDING_CONTENT);
+      showToast(`Could not load the landing page content: ${msg}`, 'error');
     } finally {
       setLoading(false);
     }
@@ -63,6 +64,10 @@ export const LandingContentEditor: React.FC = () => {
 
   async function handlePublish() {
     if (!content) return;
+    if (fetchWarning) {
+      showToast('The live content did not load, so publishing is blocked. Reload the page and try again.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       const updated = await cmsService.saveLandingContent(content);
@@ -369,7 +374,7 @@ export const LandingContentEditor: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
             <span style={{ fontSize: 16 }}>⚠️</span>
             <div>
-              <strong>Live backend sync notice:</strong> {fetchWarning}. Displaying baseline EduPye sections.
+              <strong>Could not load the live content:</strong> {fetchWarning}. Publishing is blocked until it loads.
               You can still edit sections and preview locally; click <em>Retry Connection</em> or <em>Publish to Live Site</em> when connected.
             </div>
           </div>

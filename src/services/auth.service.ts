@@ -22,8 +22,13 @@ export interface LoginResponse {
   user?: AuthUser;
 }
 
-const TOKEN_KEY = 'curemaso_auth_token';
-const USER_KEY = 'curemaso_auth_user';
+const TOKEN_KEY = 'edupye_admin_token';
+const USER_KEY = 'edupye_admin_user';
+
+// Sessions stored under the old product keys are discarded; those users sign in again.
+for (const legacyKey of ['curemaso_auth_token', 'curemaso_auth_user']) {
+  localStorage.removeItem(legacyKey);
+}
 
 function isJwtExpiredOrMalformed(token: string | null | undefined): boolean {
   if (!token || typeof token !== 'string') return true;
@@ -187,14 +192,21 @@ export const authService = {
       throw new Error('No authentication token found');
     }
 
-    const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
-      headers: this.getAuthHeaders(),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE_URL}/api/auth/me`, {
+        headers: this.getAuthHeaders(),
+      });
+    } catch {
+      // Network failure: the session may still be valid, so it is kept.
+      throw Object.assign(new Error('Cannot reach the EduPye server.'), { status: 0 });
+    }
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
-      this.clearSession();
-      throw new Error(data.message || 'Failed to authenticate user session');
+      // Only a rejected token ends the session; an outage or server error does not.
+      if (res.status === 401 || res.status === 403) this.clearSession();
+      throw Object.assign(new Error(data.message || 'Failed to authenticate user session'), { status: res.status });
     }
 
     localStorage.setItem(USER_KEY, JSON.stringify(data.user));

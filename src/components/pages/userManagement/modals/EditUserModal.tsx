@@ -12,21 +12,19 @@ interface EditUserModalProps {
   onUserUpdated: (updatedUser: UserAccount) => void;
 }
 
-export const EditUserModal: React.FC<EditUserModalProps> = ({
+const EditUserModalContent: React.FC<EditUserModalProps & { user: NonNullable<EditUserModalProps['user']> }> = ({
   isOpen,
   user,
   isSuperAdmin,
   onClose,
   onUserUpdated,
 }) => {
-  if (!isOpen || !user) return null;
-
   const [displayName, setDisplayName] = useState(user.displayName || user.fullName || user.username || '');
   const [email, setEmail] = useState(user.email || '');
   const [department, setDepartment] = useState(user.department || 'Operations');
   const [role, setRole] = useState(user.role || 'Staff');
   const [allowedModules, setAllowedModules] = useState<number[]>(
-    Array.isArray(user.allowedModules) ? user.allowedModules : [1, 2, 3, 4, 5],
+    Array.isArray(user.allowedModules) ? user.allowedModules : [1],
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -251,4 +249,10 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
       </div>
     </div>
   );
+};
+
+/** Hooks always run in the same order: the content mounts only while the modal is open. */
+export const EditUserModal: React.FC<EditUserModalProps> = (props) => {
+  if (!props.isOpen || !props.user) return null;
+  return <EditUserModalContent key={String(props.user.id ?? props.user._id)} {...props} user={props.user} />;
 };

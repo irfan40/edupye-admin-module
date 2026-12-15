@@ -273,6 +273,11 @@ export const FeeStructureView: React.FC<FeeStructureViewProps> = ({
         </div>
       ) : (
         <>
+          {structures.length === 0 && (
+            <div style={{ padding: '28px', textAlign: 'center', backgroundColor: '#FFFFFF', border: '1px dashed #CBD5E1', borderRadius: '14px', color: '#475569', fontSize: '13.5px' }}>
+              No fee structures yet for this session. Add one to set what a batch costs; nothing is filled in automatically.
+            </div>
+          )}
           <div
             style={{
               display: 'grid',

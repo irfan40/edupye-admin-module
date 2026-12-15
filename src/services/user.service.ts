@@ -1,3 +1,4 @@
+import { apiFetch } from './apiClient';
 import { API_BASE_URL } from './apiConfig';
 import { authService } from './auth.service';
 
@@ -37,7 +38,7 @@ export const userService = {
     if (params?.role && params.role !== 'All') query.append('role', params.role);
     if (params?.status && params.status !== 'All') query.append('status', params.status);
 
-    const res = await fetch(`${API_BASE_URL}/api/users?${query.toString()}`, {
+    const res = await apiFetch(`/api/users?${query.toString()}`, {
       headers: authService.getAuthHeaders(),
     });
 
@@ -50,7 +51,7 @@ export const userService = {
   },
 
   async getUserStats(): Promise<{ isSuperAdmin: boolean; stats: UserStats }> {
-    const res = await fetch(`${API_BASE_URL}/api/users/stats`, {
+    const res = await apiFetch(`/api/users/stats`, {
       headers: authService.getAuthHeaders(),
     });
 
@@ -75,7 +76,7 @@ export const userService = {
     password: string;
     allowedModules?: number[];
   }): Promise<UserAccount> {
-    const res = await fetch(`${API_BASE_URL}/api/users`, {
+    const res = await apiFetch(`/api/users`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(userData),
@@ -100,7 +101,7 @@ export const userService = {
       allowedModules?: number[];
     },
   ): Promise<UserAccount> {
-    const res = await fetch(`${API_BASE_URL}/api/users/${id}`, {
+    const res = await apiFetch(`/api/users/${id}`, {
       method: 'PUT',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify(updates),
@@ -118,7 +119,7 @@ export const userService = {
     id: string | number,
     newPassword?: string,
   ): Promise<{ success: boolean; message: string; generatedPassword?: string }> {
-    const res = await fetch(`${API_BASE_URL}/api/users/${id}/reset-password`, {
+    const res = await apiFetch(`/api/users/${id}/reset-password`, {
       method: 'POST',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ newPassword }),
@@ -137,7 +138,7 @@ export const userService = {
     status: 'Active' | 'Inactive' | 'Locked',
     reason?: string,
   ): Promise<UserAccount> {
-    const res = await fetch(`${API_BASE_URL}/api/users/${id}/status`, {
+    const res = await apiFetch(`/api/users/${id}/status`, {
       method: 'PATCH',
       headers: authService.getAuthHeaders(),
       body: JSON.stringify({ status, reason }),
@@ -151,8 +152,9 @@ export const userService = {
     return data.user;
   },
 
-  async deleteUser(id: string | number): Promise<void> {
-    const res = await fetch(`${API_BASE_URL}/api/users/${id}`, {
+  /** Super Admin: permanent delete. Admin: the server archives the account instead (S-03). */
+  async deleteUser(id: string | number): Promise<{ archived: boolean; message: string }> {
+    const res = await apiFetch(`/api/users/${id}`, {
       method: 'DELETE',
       headers: authService.getAuthHeaders(),
     });
@@ -161,5 +163,6 @@ export const userService = {
     if (!res.ok || !data.success) {
       throw new Error(data.message || 'Failed to delete user account');
     }
+    return { archived: Boolean(data.archived), message: data.message || '' };
   },
 };

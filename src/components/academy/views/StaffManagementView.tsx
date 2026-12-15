@@ -1,17 +1,24 @@
 import React, { useState } from 'react';
-import type { AdminTeacherItem } from '../../../services/tuitionAdmin.service';
+import type { AdminTeacherItem, AdminTuitionProgram } from '../../../services/tuitionAdmin.service';
 import { tuitionAdminService } from '../../../services/tuitionAdmin.service';
 import { useToast } from '../../../hooks/useToast';
+import { AddTeacherModal } from '../modals/AddTeacherModal';
 
 interface StaffManagementViewProps {
   teachers: AdminTeacherItem[];
+  /** For the optional programme in "Add teacher". */
+  programs: AdminTuitionProgram[];
   onRefresh: () => void;
+  onOpenDetails?: (userId: string) => void;
 }
 
 export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
   teachers,
+  programs,
   onRefresh,
+  onOpenDetails,
 }) => {
+  const [isAddTeacherOpen, setIsAddTeacherOpen] = useState(false);
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -98,6 +105,26 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
           </p>
         </div>
 
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => setIsAddTeacherOpen(true)}
+          style={{
+            padding: '8px 14px',
+            borderRadius: '8px',
+            border: '1px solid #2563EB',
+            backgroundColor: '#2563EB',
+            color: '#FFFFFF',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+          }}
+        >
+          <i className="fas fa-user-plus" /> Add Teacher
+        </button>
         <button
           type="button"
           onClick={onRefresh}
@@ -117,6 +144,7 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
         >
           <i className="fas fa-sync-alt" /> Refresh Faculty
         </button>
+        </div>
       </div>
 
       {/* 2. Filter Bar */}
@@ -338,6 +366,25 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
                       {/* Actions */}
                       <td style={{ padding: '12px 14px', textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          {onOpenDetails && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenDetails(teacher.id)}
+                              style={{
+                                padding: '5px 8px',
+                                borderRadius: '6px',
+                                border: '1px solid #CBD5E1',
+                                backgroundColor: '#FFFFFF',
+                                color: '#334155',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                              title="Programs, courses and verification"
+                            >
+                              <i className="fas fa-id-badge" /> Details
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
@@ -416,6 +463,10 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({
       </div>
 
       {/* Schedule Interview Modal */}
+      {isAddTeacherOpen && (
+        <AddTeacherModal programs={programs} onClose={() => setIsAddTeacherOpen(false)} onSuccess={onRefresh} />
+      )}
+
       {isInterviewModalOpen && selectedTeacher && (
         <div
           style={{

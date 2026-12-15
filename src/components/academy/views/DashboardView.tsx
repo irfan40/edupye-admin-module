@@ -28,15 +28,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenCreateBatch,
 }) => {
   const [kpis, setKpis] = useState<AcademyDashboardKpis | null>(null);
+  const [kpiError, setKpiError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     tuitionAdminService
       .getAcademyDashboardKpis(academicSession)
       .then((data) => {
-        if (active) setKpis(data);
+        if (active) {
+          setKpis(data);
+          setKpiError(null);
+        }
       })
-      .catch(() => { });
+      .catch((err) => {
+        if (active) setKpiError(err?.message || 'Could not load fee and attendance figures.');
+      });
     return () => {
       active = false;
     };
@@ -45,15 +51,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const totalStudents = students.length;
   const activeBatches = programs.filter((p) => p.status === 'active').length;
   const certifiedTeachers = teachers.filter((t) => t.tuitionApprovalStatus === 'approved').length;
-  const pendingFeesAmount = kpis?.pendingDues ?? 142500;
+  // No placeholder figures: show a dash until real values arrive (or when they failed to load).
+  const pendingFeesDisplay = kpis?.pendingDues != null ? `₹${Number(kpis.pendingDues).toLocaleString()}` : '—';
   const todayAttendanceRate =
-    kpis?.todayAttendanceRate != null ? `${kpis.todayAttendanceRate}%` : '96.4%';
+    kpis?.todayAttendanceRate != null ? `${String(kpis.todayAttendanceRate).replace(/%$/, '')}%` : '—';
 
   const recentStudents = students.slice(0, 6);
   const recentPrograms = programs.slice(0, 5);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+      {kpiError && (
+        <div role="alert" style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', borderRadius: '10px', padding: '10px 14px', fontSize: '13px' }}>
+          <i className="fas fa-triangle-exclamation" style={{ marginRight: 8 }} />
+          Fee and attendance figures are unavailable: {kpiError}
+        </div>
+      )}
       {/* 1. Welcome & Quick Action Bar */}
       <div
         style={{
@@ -124,7 +137,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <button
             type="button"
-            onClick={() => onNavigateView('academics-attendance')}
+            onClick={() => onNavigateView('academics-attendance-report')}
             style={{
               padding: '9px 16px',
               borderRadius: '8px',
@@ -139,7 +152,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               gap: '6px',
             }}
           >
-            <i className="fas fa-calendar-check" style={{ color: '#F59E0B' }} /> Mark Attendance
+            <i className="fas fa-calendar-check" style={{ color: '#F59E0B' }} /> Attendance Report
           </button>
 
           <button
@@ -353,7 +366,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Pending Dues
             </div>
             <div style={{ fontSize: '24px', fontWeight: 800, color: '#E11D48', marginTop: '4px' }}>
-              ₹{pendingFeesAmount.toLocaleString()}
+              {pendingFeesDisplay}
             </div>
             <div style={{ fontSize: '11px', color: '#E11D48', fontWeight: 600, marginTop: '2px' }}>
               &bull; Pending Accounts
@@ -407,7 +420,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {todayAttendanceRate}
             </div>
             <div style={{ fontSize: '11px', color: '#10B981', fontWeight: 600, marginTop: '2px' }}>
-              &bull; Across All Batches
+              &bull; Programme classes ended today
             </div>
           </div>
           <div
@@ -429,7 +442,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* 3. Snapshot Grids: Recent Admissions + Active Batches */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: '20px' }}>
         {/* Recent Admissions Table */}
         <div
           style={{

@@ -1,61 +1,26 @@
 import type { ModuleItem } from '../types/module';
 
+/**
+ * EduPye admin modules (D-5: the other products were removed from this app).
+ * The ids are shared with the backend's module permissions (S-04) and stored in
+ * each account's `allowedModules`, so they must not be renumbered.
+ */
 export const ALL_MODULES: ModuleItem[] = [
-  { id: 1, name: 'Dashboard', category: 'core', icon: 'fa-th-large', special: true },
-  { id: 2, name: 'Profile', category: 'core', icon: 'fa-user', special: true },
-  { id: 3, name: 'Calendar', category: 'core', icon: 'fa-calendar-alt', special: true },
-  { id: 4, name: 'Reports', category: 'core', icon: 'fa-chart-pie', special: true },
-  { id: 5, name: 'Settings', category: 'core', icon: 'fa-cog', special: true },
-  { id: 7, name: 'CMS / Landing Page', category: 'core', icon: 'fa-layer-group' },
-  { id: 9, name: 'User Management', category: 'core', icon: 'fa-users-cog' },
-  { id: 43, name: 'Credit Management', category: 'core', icon: 'fa-coins' },
-  { id: 53, name: 'Admin', category: 'core', icon: 'fa-user-shield' },
-  { id: 6, name: 'MIS', category: 'core', icon: 'fa-chart-pie' },
-  { id: 8, name: 'Cash Flow', category: 'sales', icon: 'fa-money-bill-wave' },
-  { id: 10, name: 'Curemaso', category: 'sales', icon: 'fa-address-book' },
-  { id: 50, name: 'Acmaso', category: 'sales', icon: 'fa-coins' },
-  { id: 11, name: 'Huremaso', category: 'people', icon: 'fa-user-tie' },
-  { id: 49, name: 'HRM Data', category: 'people', icon: 'fa-id-badge' },
-  { id: 12, name: 'Marketing', category: 'sales', icon: 'fa-bullhorn' },
-  { id: 13, name: 'Operations', category: 'core', icon: 'fa-cogs' },
-  { id: 14, name: 'Locations', category: 'core', icon: 'fa-map-marker-alt' },
-  { id: 15, name: 'Insights', category: 'core', icon: 'fa-brain' },
-  { id: 16, name: 'Collask', category: 'people', icon: 'fa-tasks' },
-  { id: 17, name: 'Taskmite', category: 'tech', icon: 'fa-check-double' },
-  { id: 18, name: 'Gitmite', category: 'tech', icon: 'fa-code-branch' },
-  { id: 19, name: 'Meetings', category: 'people', icon: 'fa-handshake' },
-  { id: 20, name: 'Communication', category: 'core', icon: 'fa-comments' },
-  { id: 21, name: 'Customer Care', category: 'sales', icon: 'fa-headset' },
-  { id: 54, name: 'Help Desk', category: 'sales', icon: 'fa-life-ring' },
-  { id: 22, name: 'Legal', category: 'legal', icon: 'fa-gavel' },
-  { id: 23, name: 'Partners', category: 'sales', icon: 'fa-handshake' },
-  { id: 24, name: 'B2B', category: 'sales', icon: 'fa-building' },
-  { id: 25, name: 'Company Filing / ROC', category: 'legal', icon: 'fa-file-contract' },
-  { id: 26, name: 'Cyber Security', category: 'tech', icon: 'fa-shield-alt' },
-  { id: 27, name: 'Mergers & Acquisitions', category: 'legal', icon: 'fa-handshake' },
-  { id: 28, name: 'Fundings', category: 'core', icon: 'fa-hand-holding-usd' },
-  { id: 29, name: 'Patents', category: 'legal', icon: 'fa-file-patent' },
-  { id: 30, name: 'Asset Management', category: 'core', icon: 'fa-boxes' },
-  { id: 31, name: 'Transportation & Logistics', category: 'core', icon: 'fa-truck' },
-  { id: 32, name: 'Integrations', category: 'tech', icon: 'fa-plug' },
-  { id: 33, name: 'EduPye Academy', category: 'core', icon: 'fa-graduation-cap' },
-  { id: 34, name: 'Geniuspie', category: 'core', icon: 'fa-lightbulb' },
-  { id: 35, name: 'Genius Test', category: 'core', icon: 'fa-flask' },
-  { id: 36, name: 'Social Platform', category: 'core', icon: 'fa-share-alt' },
-  { id: 37, name: 'Networking', category: 'core', icon: 'fa-network-wired' },
-  { id: 51, name: 'Candidates', category: 'sales', icon: 'fa-user-graduate' },
-  { id: 38, name: 'Startups', category: 'sales', icon: 'fa-rocket' },
-  { id: 39, name: 'Companies', category: 'sales', icon: 'fa-building' },
-  { id: 40, name: 'Institutions', category: 'sales', icon: 'fa-university' },
-  { id: 41, name: 'Customers', category: 'sales', icon: 'fa-user-friends' },
-  { id: 52, name: 'Mobile App', category: 'tech', icon: 'fa-mobile-alt' },
-  { id: 44, name: 'In Platform Promotion', category: 'sales', icon: 'fa-bullhorn' },
-  { id: 45, name: 'Badging', category: 'core', icon: 'fa-certificate' },
-  { id: 46, name: 'Priority Services', category: 'sales', icon: 'fa-star' },
-  { id: 47, name: 'Campaigns', category: 'sales', icon: 'fa-bullseye' },
-  { id: 48, name: 'Demos', category: 'sales', icon: 'fa-laptop' },
+  { id: 1, name: 'Dashboard', category: 'core', icon: 'fa-th-large', special: true, path: '/dashboard' },
+  { id: 33, name: 'EduPye Academy', category: 'core', icon: 'fa-graduation-cap', path: '/academy' },
+  { id: 9, name: 'User Management', category: 'core', icon: 'fa-users-cog', path: '/users' },
+  { id: 7, name: 'Website CMS', category: 'core', icon: 'fa-layer-group', path: '/cms' },
 ];
 
-export const TOPBAR_MODULES = ALL_MODULES.filter((m) => [2, 3, 4, 5].includes(m.id));
-export const SPECIAL_MODULES = ALL_MODULES.filter((m) => m.id === 1);
+export const SPECIAL_MODULES = ALL_MODULES.filter((m) => m.special);
 export const NON_SPECIAL_MODULES = ALL_MODULES.filter((m) => !m.special);
+
+/** The module shown for a URL path, or the Dashboard for an unknown path. */
+export function moduleIdForPath(pathname: string): number {
+  const match = ALL_MODULES.find((m) => pathname === m.path || pathname.startsWith(`${m.path}/`));
+  return match ? match.id : 1;
+}
+
+export function pathForModule(id: number): string {
+  return ALL_MODULES.find((m) => m.id === id)?.path || '/dashboard';
+}

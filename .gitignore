@@ -32,3 +32,6 @@ dist-ssr
 # Local backups and Git repositories
 backups/
 repos/
+# Playwright admin QA suite (qa-admin/): run output, never committed
+test-results/
+qa-admin/.local/

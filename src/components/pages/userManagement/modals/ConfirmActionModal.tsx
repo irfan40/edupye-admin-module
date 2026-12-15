@@ -12,7 +12,7 @@ interface ConfirmActionModalProps {
   onConfirm: (reason?: string) => Promise<void> | void;
 }
 
-export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
+const ConfirmActionModalContent: React.FC<ConfirmActionModalProps> = ({
   isOpen,
   title,
   message,
@@ -22,8 +22,6 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  if (!isOpen) return null;
-
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -172,4 +170,10 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
       </div>
     </div>
   );
+};
+
+/** Hooks always run in the same order: the content mounts only while the modal is open. */
+export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = (props) => {
+  if (!props.isOpen) return null;
+  return <ConfirmActionModalContent {...props} />;
 };

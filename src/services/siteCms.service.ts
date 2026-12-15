@@ -1,3 +1,4 @@
+import { apiFetch } from './apiClient';
 import { API_BASE_URL } from './apiConfig';
 import { authService } from './auth.service';
 
@@ -35,7 +36,7 @@ export function resolveMediaPreviewUrl(url?: string): string {
 
 export const siteCmsService = {
   async getAllSections(): Promise<SiteContentSection[]> {
-    const res = await fetch(`${API_BASE}/api/admin/cms`, {
+    const res = await apiFetch(`/api/admin/cms`, {
       headers: getHeaders(true),
     });
     const json = await res.json();
@@ -49,7 +50,7 @@ export const siteCmsService = {
     sectionKey: string,
     payload: { data: Record<string, any>; isPublished?: boolean; label?: string }
   ): Promise<SiteContentSection> {
-    const res = await fetch(`${API_BASE}/api/admin/cms/${encodeURIComponent(sectionKey)}`, {
+    const res = await apiFetch(`/api/admin/cms/${encodeURIComponent(sectionKey)}`, {
       method: 'PUT',
       headers: getHeaders(true),
       body: JSON.stringify(payload),
@@ -62,7 +63,7 @@ export const siteCmsService = {
   },
 
   async resetSection(sectionKey: string): Promise<SiteContentSection> {
-    const res = await fetch(`${API_BASE}/api/admin/cms/${encodeURIComponent(sectionKey)}/reset`, {
+    const res = await apiFetch(`/api/admin/cms/${encodeURIComponent(sectionKey)}/reset`, {
       method: 'POST',
       headers: getHeaders(true),
     });
@@ -76,7 +77,7 @@ export const siteCmsService = {
   async uploadImage(file: File): Promise<string> {
     const formData = new FormData();
     formData.append('file', file);
-    const res = await fetch(`${API_BASE}/api/admin/cms/upload-image`, {
+    const res = await apiFetch(`/api/admin/cms/upload-image`, {
       method: 'POST',
       headers: getHeaders(false),
       body: formData,

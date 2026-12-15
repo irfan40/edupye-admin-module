@@ -363,7 +363,7 @@ export const AddUserModal: React.FC<AddUserModalProps> = ({
               </label>
               <Input
                 type="email"
-                placeholder="alex@curemaso.com"
+                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

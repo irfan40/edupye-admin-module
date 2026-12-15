@@ -6,6 +6,7 @@ import {
 } from '../../../services/tuitionAdmin.service';
 import { useToast } from '../../../hooks/useToast';
 import { Loader } from '../../common/Loader';
+import { FeesNotRecordedPanel } from './fees/FeesNotRecordedPanel';
 
 interface FeeDefaulterViewProps {
   students: AdminStudentItem[];
@@ -45,12 +46,14 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
       const matchSearch =
         d.studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         d.studentCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (d.parentPhone && d.parentPhone.includes(searchTerm));
+        (d.phone && d.phone.includes(searchTerm)) ||
+        d.programTitle.toLowerCase().includes(searchTerm.toLowerCase());
 
       let matchSeverity = true;
-      if (severityFilter === 'High') matchSeverity = d.daysOverdue >= 30;
-      if (severityFilter === 'Medium') matchSeverity = d.daysOverdue >= 15 && d.daysOverdue < 30;
-      if (severityFilter === 'Low') matchSeverity = d.daysOverdue < 15;
+      const days = d.daysOverdue ?? 0;
+      if (severityFilter === 'High') matchSeverity = days >= 30;
+      if (severityFilter === 'Medium') matchSeverity = days >= 15 && days < 30;
+      if (severityFilter === 'Low') matchSeverity = days < 15;
 
       return matchSearch && matchSeverity;
     });
@@ -60,16 +63,26 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
     return defaulters.reduce((sum, d) => sum + (d.overdueAmount || 0), 0);
   }, [defaulters]);
 
+  // Opens WhatsApp with a prepared message; the admin sends it. Nothing is sent automatically.
   const handleSendReminder = (d: AcademyFeeDefaulterItem) => {
-    showToast(`Payment reminder SMS & WhatsApp dispatched to ${d.parentPhone || 'Parent'}`, 'info');
+    const phone = (d.parentPhone || d.phone || '').replace(/[^0-9]/g, '');
+    if (!phone) {
+      showToast('No phone number is recorded for this student.', 'warning');
+      return;
+    }
+    const text = `Fee reminder for ${d.studentName} (${d.programTitle}): ₹${d.overdueAmount.toLocaleString('en-IN')} is due for ${d.overdueMonth}.`;
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleSendAllReminders = () => {
-    showToast(`Bulk payment reminder notices queued for all ${defaulters.length} overdue students`, 'info');
+    showToast('Bulk reminders need an SMS or WhatsApp provider, which is not set up. Use the WhatsApp button on each row.', 'warning');
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* D-4: students in paid batches with no fee recorded (real data) */}
+      <FeesNotRecordedPanel students={students} onCollect={onCollectDefaulter} />
+
       {/* 1. Header Bar */}
       <div
         style={{
@@ -136,7 +149,7 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
             gap: '8px',
           }}
         >
-          <i className="fas fa-paper-plane" /> Send All Reminders
+          <i className="fas fa-paper-plane" /> Send All Reminders (not set up)
         </button>
       </div>
 
@@ -230,7 +243,7 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
               Critical (&gt; 30 Days)
             </div>
             <div style={{ fontSize: '24px', fontWeight: 800, color: '#DC2626', marginTop: '2px' }}>
-              {defaulters.filter((d) => d.daysOverdue >= 30).length} Cases
+              {defaulters.filter((d) => (d.daysOverdue ?? 0) >= 30).length} Cases
             </div>
           </div>
           <div
@@ -387,8 +400,8 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
               <tbody>
                 {filteredDefaulters.map((d, idx) => {
                   const matchedStudent = students.find((s) => s.id === d.studentId);
-                  const isHigh = d.daysOverdue >= 30;
-                  const isMed = d.daysOverdue >= 15 && d.daysOverdue < 30;
+                  const isHigh = (d.daysOverdue ?? 0) >= 30;
+                  const isMed = (d.daysOverdue ?? 0) >= 15 && (d.daysOverdue ?? 0) < 30;
 
                   return (
                     <tr
@@ -404,15 +417,19 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
                       <td style={{ padding: '14px 18px', fontWeight: 700, color: '#0F1E36' }}>
                         {d.studentName}
                       </td>
-                      <td style={{ padding: '14px 18px', color: '#475569' }}>{d.classGrade}</td>
+                      <td style={{ padding: '14px 18px', color: '#475569' }}>
+                        {d.classGrade || <span style={{ color: '#94A3B8' }}>Not recorded</span>}
+                        <div style={{ fontSize: '11.5px', color: '#64748B' }}>{d.programTitle}</div>
+                      </td>
                       <td style={{ padding: '14px 18px', color: '#334155' }}>
-                        {d.parentPhone ? (
+                        {d.parentPhone || d.phone ? (
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                             <i className="fas fa-phone-alt" style={{ fontSize: '11px', color: '#64748B' }} />
-                            {d.parentPhone}
+                            {d.parentPhone || d.phone}
+                            {!d.parentPhone && <span style={{ fontSize: '11px', color: '#94A3B8' }}>(student)</span>}
                           </span>
                         ) : (
-                          <span style={{ color: '#94A3B8' }}>N/A</span>
+                          <span style={{ color: '#94A3B8' }}>Not recorded</span>
                         )}
                       </td>
                       <td style={{ padding: '14px 18px', color: '#64748B', fontSize: '12px' }}>
@@ -432,7 +449,7 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
                             color: isHigh ? '#DC2626' : isMed ? '#D97706' : '#2563EB',
                           }}
                         >
-                          {d.daysOverdue} Days Due
+                          {d.daysOverdue == null ? 'Due' : `${d.daysOverdue} Days Due`}
                         </span>
                       </td>
                       <td style={{ padding: '14px 18px' }}>
@@ -445,8 +462,8 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
                                   id: d.studentId,
                                   studentCode: d.studentCode,
                                   name: d.studentName,
-                                  grade: d.classGrade,
-                                  parentPhone: d.parentPhone,
+                                  grade: d.classGrade ?? undefined,
+                                  parentPhone: d.parentPhone ?? d.phone ?? undefined,
                                   subjects: [],
                                   email: d.email || '',
                                   role: 'student',
@@ -476,7 +493,9 @@ export const FeeDefaulterView: React.FC<FeeDefaulterViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSendReminder(d)}
-                            title="Send WhatsApp / SMS Reminder"
+                            title={d.parentPhone || d.phone ? 'Open WhatsApp with a reminder message' : 'No phone number recorded'}
+                            aria-label={`WhatsApp reminder for ${d.studentName}`}
+                            disabled={!(d.parentPhone || d.phone)}
                             style={{
                               padding: '6px 8px',
                               backgroundColor: '#F1F5F9',

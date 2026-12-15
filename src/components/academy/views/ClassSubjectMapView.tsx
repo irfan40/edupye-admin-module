@@ -43,11 +43,11 @@ export const ClassSubjectMapView: React.FC<ClassSubjectMapViewProps> = ({
   });
 
   const handleDeleteProgram = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to remove batch "${title}"?`)) return;
+    if (!window.confirm(`Remove batch "${title}"?\n\nIf it has students or class history (attendance, exams, fees, homework) it is archived: kept, and hidden from active lists. Only an empty one is deleted permanently.`)) return;
     try {
       setDeletingId(id);
-      await tuitionAdminService.deleteProgram(id);
-      showToast(`Batch "${title}" removed successfully.`, 'info');
+      const res = await tuitionAdminService.deleteProgram(id);
+      showToast(res.message, res.archived ? 'info' : 'success');
       onRefresh();
     } catch (err: any) {
       showToast(err.message || 'Failed to delete batch', 'error');

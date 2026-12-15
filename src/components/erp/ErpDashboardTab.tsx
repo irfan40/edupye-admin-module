@@ -2,7 +2,8 @@ import { useMemo, useState, useEffect } from 'react';
 import { ALL_MODULES } from '../../data/modulesData';
 import { useAuth } from '../../context/AuthContext';
 import { isModuleAccessible } from '../../utils/permission.utils';
-import { API_BASE_URL } from '../../services/apiConfig';
+import { apiRequest } from '../../services/apiClient';
+import { DashboardWorkQueues } from './DashboardWorkQueues';
 
 interface ErpDashboardTabProps {
   onNavigateModule: (id: number) => void;
@@ -13,7 +14,6 @@ interface EdupyeAnalyticsData {
   totalTeachers: number;
   activeTuitionPrograms: number;
   pendingAccessRequests: number;
-  activeLiveSessions: number;
   recentActivity: Array<{
     id: string;
     name: string;
@@ -29,18 +29,20 @@ export function ErpDashboardTab({ onNavigateModule }: ErpDashboardTabProps) {
   const { user, isSuperAdmin, isAdmin } = useAuth();
   const [analytics, setAnalytics] = useState<EdupyeAnalyticsData | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState<boolean>(true);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     async function fetchAnalytics() {
+      // I-1: authenticated request; no placeholder figures when it fails.
       try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/edupye-analytics`);
-        const json = await res.json();
-        if (isMounted && json.success && json.data) {
+        const json = await apiRequest<{ data: EdupyeAnalyticsData }>('/api/admin/edupye-analytics');
+        if (isMounted) {
           setAnalytics(json.data);
+          setAnalyticsError(null);
         }
       } catch (err) {
-        console.warn('Could not fetch live edupye analytics, using defaults:', err);
+        if (isMounted) setAnalyticsError(err instanceof Error ? err.message : 'Could not load the platform figures.');
       } finally {
         if (isMounted) setLoadingAnalytics(false);
       }
@@ -59,7 +61,7 @@ export function ErpDashboardTab({ onNavigateModule }: ErpDashboardTabProps) {
     return allowedModules.slice(0, 8);
   }, [allowedModules]);
 
-  const displayName = user?.displayName || user?.username || 'Executive User';
+  const displayName = user?.displayName || user?.username || 'Administrator';
   const roleName = user?.role || (isSuperAdmin ? 'Super Admin' : 'Admin');
 
   return (
@@ -180,7 +182,7 @@ export function ErpDashboardTab({ onNavigateModule }: ErpDashboardTabProps) {
                 lineHeight: 1.5,
               }}
             >
-              Enterprise-grade telemetry, role governance, and real-time synchronization across all EduPye ERP modules.
+              Overview of the EduPye platform.
             </p>
           </div>
 
@@ -228,12 +230,15 @@ export function ErpDashboardTab({ onNavigateModule }: ErpDashboardTabProps) {
             >
               <i className="fas fa-shield-alt" style={{ color: '#60a5fa' }} />
               <span>
-                <strong>{roleName}</strong> · {allowedModules.length} Modules Online
+                <strong>{roleName}</strong> · {allowedModules.length} modules available
               </span>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Phase 8: work queues for this role, and verified payments for Admin / Super Admin */}
+      <DashboardWorkQueues />
 
       {/* Live Platform Analytics Row */}
       <div style={{ marginBottom: 24 }}>
@@ -242,16 +247,26 @@ export function ErpDashboardTab({ onNavigateModule }: ErpDashboardTabProps) {
             <i className="fas fa-graduation-cap" style={{ color: '#0284c7' }} /> EduPye Centralized Platform Live Metrics
           </h3>
           <span style={{ fontSize: 12, color: '#64748b' }}>
-            {loadingAnalytics ? 'Updating live counts...' : 'Synchronized with Backend-vercel'}
+            {loadingAnalytics ? 'Loading…' : analyticsError ? 'Unavailable' : 'Live figures'}
           </span>
         </div>
+
+        {analyticsError && (
+          <div
+            role="alert"
+            style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: 10, padding: '10px 14px', fontSize: 13, marginBottom: 12 }}
+          >
+            <i className="fas fa-triangle-exclamation" style={{ marginRight: 8 }} />
+            Platform figures are unavailable: {analyticsError}
+          </div>
+        )}
 
         <div className="stats">
           <div className="card" style={{ borderLeft: '4px solid #0284c7' }}>
             <div className="label">
               <i className="fas fa-user-graduate" style={{ color: '#0284c7' }} /> Total Students
             </div>
-            <div className="value">{analytics?.totalStudents ?? 128}</div>
+            <div className="value">{analytics ? analytics.totalStudents : '—'}</div>
             <div className="sub">
               <span className="up"><i className="fas fa-check" /> Registered Learners</span>
             </div>
@@ -260,16 +275,16 @@ export function ErpDashboardTab({ onNavigateModule }: ErpDashboardTabProps) {
             <div className="label">
               <i className="fas fa-chalkboard-teacher" style={{ color: '#10b981' }} /> Total Teachers
             </div>
-            <div className="value">{analytics?.totalTeachers ?? 24}</div>
+            <div className="value">{analytics ? analytics.totalTeachers : '—'}</div>
             <div className="sub">
-              <span className="up"><i className="fas fa-check" /> Verified Educators</span>
+              <span className="up"><i className="fas fa-check" /> Registered teachers</span>
             </div>
           </div>
           <div className="card" style={{ borderLeft: '4px solid #8b5cf6' }}>
             <div className="label">
               <i className="fas fa-calendar-alt" style={{ color: '#8b5cf6' }} /> Active Programs
             </div>
-            <div className="value">{analytics?.activeTuitionPrograms ?? 6}</div>
+            <div className="value">{analytics ? analytics.activeTuitionPrograms : '—'}</div>
             <div className="sub">
               <span className="up"><i className="fas fa-bolt" /> Recurring Schedules</span>
             </div>
@@ -278,7 +293,7 @@ export function ErpDashboardTab({ onNavigateModule }: ErpDashboardTabProps) {
             <div className="label">
               <i className="fas fa-clock" style={{ color: '#f59e0b' }} /> Pending Requests
             </div>
-            <div className="value">{analytics?.pendingAccessRequests ?? 3}</div>
+            <div className="value">{analytics ? analytics.pendingAccessRequests : '—'}</div>
             <div className="sub">
               <span style={{ color: '#f59e0b' }}><i className="fas fa-user-clock" /> Awaiting Review</span>
             </div>

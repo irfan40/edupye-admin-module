@@ -1,6 +1,8 @@
 export type AcademyViewId =
   // Main
   | 'dashboard'
+  | 'analytics'
+  | 'enrollments'
   // Students
   | 'students-enquiry'
   | 'students-new'
@@ -14,24 +16,36 @@ export type AcademyViewId =
   | 'fees-quick-collect'
   | 'fees-defaulters'
   // Academics
-  | 'academics-attendance'
   | 'academics-attendance-report'
-  | 'academics-exams'
-  | 'academics-marks-entry'
-  | 'academics-class-result'
+  | 'academics-results-report'
   | 'academics-subjects'
   | 'academics-class-subject-map'
-  | 'academics-exam-schedule'
   // Finance
   | 'finance-expenses'
   | 'finance-reports'
   | 'finance-income-expense'
-  // Staff / Payroll
+  // Staff (teacher pay is handled outside EduPye and is not tracked)
   | 'staff-management'
-  | 'payroll-salary'
-  | 'payroll-report'
   // Communication & Admin
   | 'communication-notices'
+  // Tuition operations
+  | 'tuition-operations'
+  | 'course-providers'
+  // Courses (marketplace)
+  | 'courses'
+  // Schedule & live oversight
+  | 'schedule-timetable'
+  | 'schedule-live'
+  | 'tuition-complaints'
+  | 'tuition-recordings'
+  // Payments
+  | 'payments-queue'
+  // Institutions & research
+  | 'institutions'
+  | 'researchers'
+  // Reports & settings
+  | 'audit-log'
+  | 'payment-settings'
   | 'admin-settings';
 
 export interface AcademyNavItem {
@@ -41,6 +55,8 @@ export interface AcademyNavItem {
   badge?: string | number;
   badgeColor?: string;
   path: string;
+  /** Admin / Super Admin only: the server refuses these to Tuition Operations admins. */
+  adminOnly?: boolean;
 }
 
 export interface AcademyNavCategory {
@@ -53,6 +69,8 @@ export const ACADEMY_NAV_CATEGORIES: AcademyNavCategory[] = [
     category: 'MAIN',
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: 'fa-th-large', path: '/academy/dashboard' },
+      { id: 'analytics', label: 'Analytics', icon: 'fa-chart-line', path: '/academy/analytics' },
+      { id: 'enrollments', label: 'All Enrolments', icon: 'fa-list-check', path: '/academy/enrollments' },
     ],
   },
   {
@@ -61,54 +79,97 @@ export const ACADEMY_NAV_CATEGORIES: AcademyNavCategory[] = [
       { id: 'students-enquiry', label: 'Admission Enquiry', icon: 'fa-user-clock', path: '/academy/students/enquiry' },
       { id: 'students-new', label: 'New Admission', icon: 'fa-user-plus', path: '/academy/students/new', badge: 'Hot', badgeColor: '#10b981' },
       { id: 'students-all', label: 'All Students', icon: 'fa-users', path: '/academy/students' },
-      { id: 'students-archive', label: 'Passed Out Archive', icon: 'fa-user-graduate', path: '/academy/students/archive' },
-      { id: 'students-promotion', label: 'Promotion', icon: 'fa-level-up-alt', path: '/academy/students/promotion' },
       { id: 'students-session-report', label: 'Session Report', icon: 'fa-file-alt', path: '/academy/students/session-report' },
     ],
   },
   {
     category: 'FEES',
     items: [
-      { id: 'fees-structure', label: 'Fee Structure', icon: 'fa-file-invoice-dollar', path: '/academy/fees/structure' },
-      { id: 'fees-collection', label: 'Fee Collection', icon: 'fa-receipt', path: '/academy/fees/collection' },
-      { id: 'fees-quick-collect', label: 'Quick Fee Collect', icon: 'fa-bolt', path: '/academy/fees/quick-collect', badge: 'Quick', badgeColor: '#3b82f6' },
-      { id: 'fees-defaulters', label: 'Fee Defaulter Log', icon: 'fa-exclamation-triangle', path: '/academy/fees/defaulters' },
+      { id: 'fees-structure', label: 'Fee Structure', icon: 'fa-file-invoice-dollar', path: '/academy/fees/structure', adminOnly: true },
+      { id: 'fees-collection', label: 'Fee Collection', icon: 'fa-receipt', path: '/academy/fees/collection', adminOnly: true },
+      { id: 'fees-quick-collect', label: 'Quick Fee Collect', icon: 'fa-bolt', path: '/academy/fees/quick-collect', badge: 'Quick', badgeColor: '#3b82f6', adminOnly: true },
+      { id: 'fees-defaulters', label: 'Fee Defaulter Log', icon: 'fa-exclamation-triangle', path: '/academy/fees/defaulters', adminOnly: true },
     ],
   },
   {
     category: 'ACADEMICS',
     items: [
-      { id: 'academics-attendance', label: 'Attendance', icon: 'fa-calendar-check', path: '/academy/academics/attendance' },
+      // Read-only: teachers record attendance, tests and marks in the EduPye app.
       { id: 'academics-attendance-report', label: 'Attendance Report', icon: 'fa-clipboard-list', path: '/academy/academics/attendance-report' },
-      { id: 'academics-exams', label: 'Exams', icon: 'fa-pen-fancy', path: '/academy/academics/exams' },
-      { id: 'academics-marks-entry', label: 'Marks Entry', icon: 'fa-edit', path: '/academy/academics/marks-entry' },
-      { id: 'academics-class-result', label: 'Class Result', icon: 'fa-award', path: '/academy/academics/class-result' },
+      { id: 'academics-results-report', label: 'Results Report', icon: 'fa-award', path: '/academy/academics/results-report' },
       { id: 'academics-subjects', label: 'Subjects', icon: 'fa-book-open', path: '/academy/academics/subjects' },
       { id: 'academics-class-subject-map', label: 'Class-Subject Map', icon: 'fa-sitemap', path: '/academy/academics/class-subject-map' },
-      { id: 'academics-exam-schedule', label: 'Exam Schedule', icon: 'fa-clock', path: '/academy/academics/exam-schedule' },
     ],
   },
   {
     category: 'FINANCE',
     items: [
-      { id: 'finance-expenses', label: 'Expenses', icon: 'fa-wallet', path: '/academy/finance/expenses' },
-      { id: 'finance-reports', label: 'All Reports', icon: 'fa-chart-pie', path: '/academy/finance/reports' },
-      { id: 'finance-income-expense', label: 'Income vs Expense', icon: 'fa-balance-scale', path: '/academy/finance/income-expense' },
+      { id: 'finance-expenses', label: 'Expenses', icon: 'fa-wallet', path: '/academy/finance/expenses', adminOnly: true },
+      { id: 'finance-reports', label: 'All Reports', icon: 'fa-chart-pie', path: '/academy/finance/reports', adminOnly: true },
+      { id: 'finance-income-expense', label: 'Income vs Expense', icon: 'fa-balance-scale', path: '/academy/finance/income-expense', adminOnly: true },
     ],
   },
   {
-    category: 'STAFF / PAYROLL',
+    category: 'STAFF',
     items: [
       { id: 'staff-management', label: 'Staff Management', icon: 'fa-chalkboard-teacher', path: '/academy/staff' },
-      { id: 'payroll-salary', label: 'Salary Management', icon: 'fa-money-check-alt', path: '/academy/payroll/salary' },
-      { id: 'payroll-report', label: 'Salary Report', icon: 'fa-file-invoice', path: '/academy/payroll/report' },
     ],
   },
   {
     category: 'COMMUNICATION & ADMIN',
     items: [
       { id: 'communication-notices', label: 'Notices', icon: 'fa-bullhorn', path: '/academy/communication/notices' },
-      { id: 'admin-settings', label: 'Academy Settings', icon: 'fa-cog', path: '/academy/admin/settings' },
+    ],
+  },
+  {
+    category: 'TUITION OPERATIONS',
+    items: [
+      { id: 'tuition-operations', label: 'Tuition Ops Hub', icon: 'fa-user-check', path: '/academy/tuition' },
+    ],
+  },
+  {
+    category: 'SCHEDULE & LIVE',
+    items: [
+      { id: 'schedule-timetable', label: 'Timetable', icon: 'fa-calendar-week', path: '/academy/schedule/timetable' },
+      { id: 'schedule-live', label: 'Live Classes', icon: 'fa-video', path: '/academy/schedule/live-classes' },
+      { id: 'tuition-recordings', label: 'Recordings & Compliance', icon: 'fa-film', path: '/academy/tuition/recordings' },
+      { id: 'tuition-complaints', label: 'Complaints', icon: 'fa-flag', path: '/academy/tuition/complaints' },
+    ],
+  },
+  {
+    category: 'PAYMENTS',
+    items: [
+      { id: 'payments-queue', label: 'Payment Verification', icon: 'fa-receipt', path: '/academy/payments' },
+    ],
+  },
+  {
+    category: 'INSTITUTIONS & RESEARCH',
+    items: [
+      { id: 'institutions', label: 'Institutions', icon: 'fa-university', path: '/academy/institutions', adminOnly: true },
+      { id: 'researchers', label: 'Researchers', icon: 'fa-flask', path: '/academy/researchers', adminOnly: true },
+    ],
+  },
+  {
+    category: 'REPORTS & SETTINGS',
+    items: [
+      { id: 'audit-log', label: 'Audit Log', icon: 'fa-clipboard-list', path: '/academy/audit-log', adminOnly: true },
+      { id: 'payment-settings', label: 'Payment Settings', icon: 'fa-building-columns', path: '/academy/payment-settings', adminOnly: true },
+    ],
+  },
+  {
+    category: 'COURSES',
+    items: [
+      { id: 'courses', label: 'All Courses', icon: 'fa-book', path: '/academy/courses', adminOnly: true },
+      { id: 'course-providers', label: 'Course Providers', icon: 'fa-chalkboard', path: '/academy/providers' },
     ],
   },
 ];
+
+/** Finds a nav item by id. */
+export const findAcademyNavItem = (id: AcademyViewId): AcademyNavItem | undefined => {
+  for (const cat of ACADEMY_NAV_CATEGORIES) {
+    const item = cat.items.find((i) => i.id === id);
+    if (item) return item;
+  }
+  return undefined;
+};

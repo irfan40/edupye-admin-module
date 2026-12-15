@@ -29,8 +29,12 @@ export const AssignBatchModal: React.FC<AssignBatchModalProps> = ({
     }
     try {
       setSubmitting(true);
-      await tuitionAdminService.enrollStudents(selectedProgramId, [student.id]);
-      showToast(`Assigned ${student.name} to batch successfully.`, 'success');
+      const { message } = await tuitionAdminService.enrollStudents(selectedProgramId, [student.id]);
+      if (/no fee recorded/i.test(message)) {
+        showToast(`Assigned ${student.name}. This is a paid batch with no fee recorded yet: collect it from Fee Collection.`, 'warning');
+      } else {
+        showToast(`Assigned ${student.name} to batch successfully.`, 'success');
+      }
       onSuccess();
       onClose();
     } catch (err: any) {

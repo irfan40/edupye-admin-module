@@ -141,7 +141,7 @@ export const ExpensesFinanceView: React.FC<ExpensesFinanceViewProps> = ({
             Tuition Center Financials & Profit & Loss
           </h2>
           <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
-            Live revenue collections compared against center facility expenses, marketing, and tutor payroll.
+            Live revenue collections compared against centre expenses and marketing. Teacher pay is handled outside EduPye and is not tracked here.
           </p>
         </div>
 
@@ -266,46 +266,6 @@ export const ExpensesFinanceView: React.FC<ExpensesFinanceViewProps> = ({
           </div>
         </div>
 
-        {/* Tutor Payouts */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            padding: '18px 20px',
-            borderRadius: '12px',
-            border: '1px solid #E2E8F0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div>
-            <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
-              Faculty Disbursed Payouts
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: '#7C3AED', marginTop: '2px' }}>
-              ₹{(financeSummary?.totalTutorPayouts || 0).toLocaleString()}
-            </div>
-            <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-              &bull; {financeSummary?.transactionCounts.tutorsPaid || 0} Tutors Paid
-            </div>
-          </div>
-          <div
-            style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '10px',
-              backgroundColor: '#F5F3FF',
-              color: '#7C3AED',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '18px',
-            }}
-          >
-            <i className="fas fa-chalkboard-teacher" />
-          </div>
-        </div>
-
         {/* Net Surplus / Deficit */}
         <div
           style={{
@@ -376,7 +336,6 @@ export const ExpensesFinanceView: React.FC<ExpensesFinanceViewProps> = ({
           <option value="all">All Expense Categories</option>
           <option value="Rent & Utilities">Rent & Utilities</option>
           <option value="Study Material & Printing">Study Material & Printing</option>
-          <option value="Tutor Payouts">Tutor Payouts</option>
           <option value="Software & Equipment">Software & Equipment</option>
           <option value="Marketing">Marketing & Promotion</option>
           <option value="Other">Other Miscellaneous</option>
@@ -470,15 +429,11 @@ export const ExpensesFinanceView: React.FC<ExpensesFinanceViewProps> = ({
                           fontSize: '11px',
                           fontWeight: 700,
                           backgroundColor:
-                            exp.category === 'Tutor Payouts'
-                              ? '#F5F3FF'
-                              : exp.category === 'Rent & Utilities'
+                            exp.category === 'Rent & Utilities'
                               ? '#FEF3C7'
                               : '#EFF6FF',
                           color:
-                            exp.category === 'Tutor Payouts'
-                              ? '#7C3AED'
-                              : exp.category === 'Rent & Utilities'
+                            exp.category === 'Rent & Utilities'
                               ? '#D97706'
                               : '#2563EB',
                         }}

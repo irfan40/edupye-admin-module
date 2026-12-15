@@ -25,7 +25,7 @@ export const NewAdmissionView: React.FC<NewAdmissionViewProps> = ({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState('Male');
-  const [dob, setDob] = useState('2009-06-15');
+  const [dob, setDob] = useState('');
   const [grade, setGrade] = useState('Class 12');
   const [address, setAddress] = useState('');
 
@@ -38,14 +38,13 @@ export const NewAdmissionView: React.FC<NewAdmissionViewProps> = ({
   // Academic Enrollment & Fees
   const [selectedProgramId, setSelectedProgramId] = useState<string>(programs[0]?._id || '');
   const [feePlan, setFeePlan] = useState('Monthly Standard (₹2,500/mo)');
-  const [advancePaid, setAdvancePaid] = useState('2500');
 
   // Submission & Success
   const [submitting, setSubmitting] = useState(false);
   const [admittedStudent, setAdmittedStudent] = useState<AdminStudentItem | null>(null);
+  // S-02: how the new student signs in for the first time.
+  const [accessInfo, setAccessInfo] = useState<{ setupLinkSent: boolean; temporaryPassword?: string } | null>(null);
 
-  // Generate pseudo-code for instant visual preview
-  const previewCode = 'STU-' + (name ? name.slice(0, 2).toUpperCase() : 'ED') + Math.floor(1000 + Math.random() * 9000);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +78,7 @@ export const NewAdmissionView: React.FC<NewAdmissionViewProps> = ({
 
       showToast(`Student admitted successfully with ID ${res.student?.studentCode || 'STU-XXXXXX'}!`, 'success');
       setAdmittedStudent(res.student);
+      setAccessInfo({ setupLinkSent: Boolean(res.setupLinkSent), temporaryPassword: res.temporaryPassword });
       onSuccess();
     } catch (err: any) {
       showToast(err.message || 'Failed to complete admission', 'error');
@@ -95,6 +95,7 @@ export const NewAdmissionView: React.FC<NewAdmissionViewProps> = ({
     setParentPhone('');
     setAddress('');
     setAdmittedStudent(null);
+    setAccessInfo(null);
   };
 
   return (
@@ -233,6 +234,47 @@ export const NewAdmissionView: React.FC<NewAdmissionViewProps> = ({
             </div>
           </div>
 
+          {/* First sign-in (S-02): setup link sent, or a one-time temporary password */}
+          {accessInfo && (
+            <div
+              role="status"
+              style={{
+                backgroundColor: accessInfo.temporaryPassword ? '#FFFBEB' : '#F0FDF4',
+                border: accessInfo.temporaryPassword ? '1px solid #FDE68A' : '1px solid #BBF7D0',
+                borderRadius: '12px',
+                padding: '14px 16px',
+                fontSize: '13px',
+                color: '#0F172A',
+              }}
+            >
+              {accessInfo.temporaryPassword ? (
+                <>
+                  <div style={{ fontWeight: 700, marginBottom: '6px' }}>Temporary password (shown only once)</div>
+                  <code
+                    style={{
+                      fontFamily: 'monospace',
+                      fontSize: '15px',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #E2E8F0',
+                      borderRadius: '6px',
+                      padding: '2px 8px',
+                      userSelect: 'all',
+                    }}
+                  >
+                    {accessInfo.temporaryPassword}
+                  </code>
+                  <div style={{ marginTop: '6px', color: '#475569' }}>
+                    Give it to the student privately. They should change it after their first sign-in.
+                  </div>
+                </>
+              ) : accessInfo.setupLinkSent ? (
+                <span>A one-time link to set their password has been e-mailed to the student (valid for 72 hours).</span>
+              ) : (
+                <span>The student chose no password yet. They can use “Forgot password” on the sign-in page.</span>
+              )}
+            </div>
+          )}
+
           {/* Action Buttons */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <button
@@ -339,12 +381,10 @@ export const NewAdmissionView: React.FC<NewAdmissionViewProps> = ({
                 </h3>
               </div>
 
-              {/* Dynamic Auto-ID preview */}
+              {/* The permanent student ID is issued by the server on admission */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-                <span style={{ color: '#64748B' }}>Allocated ID:</span>
-                <span style={{ fontFamily: 'monospace', fontWeight: 800, backgroundColor: '#F1F5F9', color: '#0F1E36', padding: '2px 8px', borderRadius: '4px', border: '1px solid #E2E8F0' }}>
-                  {previewCode}
-                </span>
+                <span style={{ color: '#64748B' }}>Student ID:</span>
+                <span style={{ color: '#0F1E36', fontWeight: 600 }}>issued on admission</span>
               </div>
             </div>
 
@@ -565,17 +605,6 @@ export const NewAdmissionView: React.FC<NewAdmissionViewProps> = ({
                 </select>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
-                  Advance / Admission Fee Paid (₹)
-                </label>
-                <input
-                  type="number"
-                  value={advancePaid}
-                  onChange={(e) => setAdvancePaid(e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', outline: 'none', fontWeight: 700 }}
-                />
-              </div>
             </div>
           </div>
 

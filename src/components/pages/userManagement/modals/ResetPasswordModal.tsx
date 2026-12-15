@@ -10,14 +10,12 @@ interface ResetPasswordModalProps {
   onSuccess: (message: string) => void;
 }
 
-export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
+const ResetPasswordModalContent: React.FC<ResetPasswordModalProps & { user: NonNullable<ResetPasswordModalProps['user']> }> = ({
   isOpen,
   user,
   onClose,
   onSuccess,
 }) => {
-  if (!isOpen || !user) return null;
-
   const [mode, setMode] = useState<'generate' | 'custom'>('generate');
   const [customPassword, setCustomPassword] = useState('');
   const [generatedResult, setGeneratedResult] = useState<string | null>(null);
@@ -29,8 +27,8 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
     e.preventDefault();
     setError(null);
 
-    if (mode === 'custom' && (!customPassword || customPassword.length < 6)) {
-      setError('Password must be at least 6 characters long.');
+    if (mode === 'custom' && (!customPassword || customPassword.length < 8 || !/[A-Za-z]/.test(customPassword) || !/[0-9]/.test(customPassword))) {
+      setError('Password must be at least 8 characters and contain a letter and a digit.');
       return;
     }
 
@@ -335,4 +333,10 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
       </div>
     </div>
   );
+};
+
+/** Hooks always run in the same order: the content mounts only while the modal is open. */
+export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = (props) => {
+  if (!props.isOpen || !props.user) return null;
+  return <ResetPasswordModalContent key={String(props.user.id ?? props.user._id)} {...props} user={props.user} />;
 };

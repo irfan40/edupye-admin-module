@@ -9,7 +9,6 @@ import { AddUserModal } from './modals/AddUserModal';
 import { EditUserModal } from './modals/EditUserModal';
 import { ResetPasswordModal } from './modals/ResetPasswordModal';
 import { ConfirmActionModal } from './modals/ConfirmActionModal';
-import { CreditPlansPricingView } from './CreditPlansPricingView';
 
 interface UserManagementPageProps {
   onNavigateDashboard?: () => void;
@@ -159,15 +158,22 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
 
     setConfirmConfig({
       isOpen: true,
-      title: `Delete User: ${targetName}`,
-      message: `Are you sure you want to permanently delete ${targetIdentifier}${targetId ? ` (${targetId})` : ''}? This action cannot be undone.`,
-      confirmLabel: 'Delete Permanently',
+      title: isSuperAdmin ? `Delete User: ${targetName}` : `Archive User: ${targetName}`,
+      message: isSuperAdmin
+        ? `Are you sure you want to permanently delete ${targetIdentifier}${targetId ? ` (${targetId})` : ''}? This action cannot be undone.`
+        : `Archive ${targetIdentifier}${targetId ? ` (${targetId})` : ''}? They will no longer be able to sign in. A Super Administrator can restore or permanently delete the account.`,
+      confirmLabel: isSuperAdmin ? 'Delete Permanently' : 'Archive Account',
       variant: 'danger',
       onConfirm: async () => {
         try {
-          await userService.deleteUser(targetUser.id || (targetUser._id as string));
-          setUsers((prev) => prev.filter((u) => u.id !== targetUser.id && u._id !== targetUser._id));
-          showToast(`User account ${targetIdentifier} has been deleted.`, 'success');
+          const result = await userService.deleteUser(targetUser.id || (targetUser._id as string));
+          if (!result.archived) {
+            setUsers((prev) => prev.filter((u) => u.id !== targetUser.id && u._id !== targetUser._id));
+          }
+          showToast(
+            result.message || (result.archived ? `User account ${targetIdentifier} has been archived.` : `User account ${targetIdentifier} has been deleted.`),
+            'success',
+          );
           fetchData();
         } catch (err: any) {
           showToast(err.message || 'Failed to delete user.', 'error');

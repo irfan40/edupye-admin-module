@@ -1,418 +1,179 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import type {
-  AdminTuitionProgram,
-  AdminTeacherItem,
-  AttendanceReportResponse,
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  tuitionAdminService,
+  type AdminTuitionProgram,
+  type ProgrammeAttendanceReport,
 } from '../../../services/tuitionAdmin.service';
-import { tuitionAdminService } from '../../../services/tuitionAdmin.service';
-import { useToast } from '../../../hooks/useToast';
+import { Loader } from '../../common/Loader';
+import { btn, card, errorBox, inputStyle, labelStyle } from './courses/courseStyles';
+
+/**
+ * Read-only attendance report for one programme. Teachers mark attendance in the EduPye app
+ * (owner decision); when a teacher has not marked a class, attendance comes from who joined
+ * the live class. Nothing can be changed here.
+ */
 
 interface AttendanceReportViewProps {
   programs: AdminTuitionProgram[];
-  teachers: AdminTeacherItem[];
-  academicSession: string;
 }
 
-export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({
-  programs,
-  teachers,
-  academicSession,
-}) => {
-  const { showToast } = useToast();
+const th: React.CSSProperties = { padding: '10px 14px', textAlign: 'left' };
+const td: React.CSSProperties = { padding: '8px 14px', borderTop: '1px solid #F1F5F9' };
+const fmtDate = (v: string | null) => (v ? new Date(v).toLocaleString() : '—');
+const fmtPct = (v: number | null) => (v === null ? '—' : `${v}%`);
 
-  const [programFilter, setProgramFilter] = useState('all');
-  const [teacherFilter, setTeacherFilter] = useState('all');
-  const [monthFilter, setMonthFilter] = useState('2026-11');
-  const [loading, setLoading] = useState<boolean>(true);
-  const [reportData, setReportData] = useState<AttendanceReportResponse | null>(null);
+export const ProgrammePicker: React.FC<{
+  id: string;
+  programs: AdminTuitionProgram[];
+  value: string;
+  onChange: (id: string) => void;
+}> = ({ id, programs, value, onChange }) => (
+  <div style={{ minWidth: 260, flex: '0 1 360px' }}>
+    <label htmlFor={id} style={labelStyle}>Programme</label>
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} style={inputStyle}>
+      <option value="">Choose a programme…</option>
+      {programs.map((p) => (
+        <option key={p._id || p.id} value={p._id || p.id}>
+          {p.title} ({p.code}){p.status !== 'active' ? ` · ${p.status}` : ''}
+        </option>
+      ))}
+    </select>
+  </div>
+);
 
-  const fetchReport = useCallback(async () => {
+export const AttendanceReportView: React.FC<AttendanceReportViewProps> = ({ programs }) => {
+  const [programId, setProgramId] = useState('');
+  const [report, setReport] = useState<ProgrammeAttendanceReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!programId) {
+      setReport(null);
+      return;
+    }
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      const res = await tuitionAdminService.getAttendanceReport({
-        programId: programFilter,
-        teacherId: teacherFilter,
-        month: monthFilter,
-        session: academicSession,
-      });
-      setReportData(res);
+      setReport(await tuitionAdminService.getAttendanceReport(programId));
     } catch (err: any) {
-      showToast(err.message || 'Failed to load attendance report', 'error');
+      setReport(null);
+      setError(err.message || 'Could not load the attendance report.');
     } finally {
       setLoading(false);
     }
-  }, [programFilter, teacherFilter, monthFilter, academicSession, showToast]);
+  }, [programId]);
 
   useEffect(() => {
-    fetchReport();
-  }, [fetchReport]);
+    load();
+  }, [load]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* 1. Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-          backgroundColor: '#FFFFFF',
-          padding: '20px 24px',
-          borderRadius: '14px',
-          border: '1px solid #E2E8F0',
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#0F1E36', letterSpacing: '-0.02em' }}>
-            Attendance & Session Quota Report
-          </h2>
-          <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748B' }}>
-            Consolidated student attendance percentages, quota sessions consumed, and educator conduct log for payroll.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => window.print()}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '8px',
-            border: '1px solid #CBD5E1',
-            backgroundColor: '#FFFFFF',
-            color: '#0F172A',
-            fontSize: '12.5px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <i className="fas fa-print" /> Print Report
-        </button>
-      </div>
-
-      {/* 2. Filter Bar */}
-      <div
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '14px',
-          border: '1px solid #E2E8F0',
-          padding: '16px 20px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '12px',
-          alignItems: 'center',
-        }}
-      >
-        {/* Month Selector */}
-        <div style={{ flex: '0 1 180px' }}>
-          <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#64748B', marginBottom: '4px' }}>
-            PERIOD / MONTH
-          </label>
-          <input
-            type="month"
-            value={monthFilter}
-            onChange={(e) => setMonthFilter(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px 10px',
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              fontSize: '12.5px',
-              outline: 'none',
-            }}
-          />
-        </div>
-
-        {/* Batch / Program */}
-        <div style={{ flex: '1 1 220px' }}>
-          <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#64748B', marginBottom: '4px' }}>
-            BATCH / PROGRAM
-          </label>
-          <select
-            value={programFilter}
-            onChange={(e) => setProgramFilter(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px 10px',
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              fontSize: '12.5px',
-              outline: 'none',
-              backgroundColor: '#FFFFFF',
-            }}
-          >
-            <option value="all">All Batches ({programs.length})</option>
-            {programs.map((p) => (
-              <option key={p._id} value={p._id}>
-                {p.title} ({p.code})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Teacher */}
-        <div style={{ flex: '1 1 200px' }}>
-          <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#64748B', marginBottom: '4px' }}>
-            EDUCATOR
-          </label>
-          <select
-            value={teacherFilter}
-            onChange={(e) => setTeacherFilter(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '8px 10px',
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              fontSize: '12.5px',
-              outline: 'none',
-              backgroundColor: '#FFFFFF',
-            }}
-          >
-            <option value="all">All Educators ({teachers.length})</option>
-            {teachers.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.teacherCode || 'TCH'})
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* 3. Overview KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '14px',
-        }}
-      >
-        <div style={{ backgroundColor: '#FFFFFF', padding: '18px 20px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
-            Total Sessions Conducted
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={card}>
+        <div style={{ padding: '18px 20px', display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div style={{ flex: '1 1 320px' }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#0F1E36' }}>Attendance report</h2>
+            <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748B' }}>
+              Read-only. Teachers mark attendance in the EduPye app; classes they did not mark use who joined the live class.
+            </p>
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#0F1E36', marginTop: '4px' }}>
-            {reportData?.totalSessionsCount || 0}
-          </div>
-          <div style={{ fontSize: '11px', color: '#2563EB', fontWeight: 600, marginTop: '2px' }}>
-            In selected period
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: '#FFFFFF', padding: '18px 20px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
-            Overall Attendance Rate
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#10B981', marginTop: '4px' }}>
-            {reportData?.overallAttendancePercentage || '96.4%'}
-          </div>
-          <div style={{ fontSize: '11px', color: '#10B981', fontWeight: 600, marginTop: '2px' }}>
-            Present / Conducted
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: '#FFFFFF', padding: '18px 20px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
-            Active Faculty Count
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#4338CA', marginTop: '4px' }}>
-            {reportData?.teacherReports?.length || teachers.length}
-          </div>
-          <div style={{ fontSize: '11px', color: '#4338CA', fontWeight: 600, marginTop: '2px' }}>
-            Conducted sessions
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: '#FFFFFF', padding: '18px 20px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
-            Students Tracked
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#0F1E36', marginTop: '4px' }}>
-            {reportData?.studentReports?.length || 0}
-          </div>
-          <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 600, marginTop: '2px' }}>
-            Enrolled active roster
+          <ProgrammePicker id="att-programme" programs={programs} value={programId} onChange={setProgramId} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" onClick={load} disabled={!programId} style={btn('outline', !programId)}>
+              <i className="fas fa-sync-alt" /> Refresh
+            </button>
+            <button type="button" onClick={() => window.print()} disabled={!report} style={btn('outline', !report)}>
+              <i className="fas fa-print" /> Print
+            </button>
           </div>
         </div>
       </div>
 
-      {/* 4. Table 1: Student Attendance & Quota Summary */}
-      <div
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '14px',
-          border: '1px solid #E2E8F0',
-          overflow: 'hidden',
-          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.02)',
-        }}
-      >
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0', backgroundColor: '#F8FAFC' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>
-            Student Attendance & Session Quota Summary
-          </h3>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>
-            Tracks sessions attended, missed, and consumed quota credits per learner.
-          </p>
+      {error && <div role="alert" style={errorBox}>{error}</div>}
+      {!programId && !error && (
+        <div style={{ ...card, padding: 40, textAlign: 'center', color: '#64748B', fontSize: 13 }}>
+          Choose a programme to see its attendance.
         </div>
+      )}
+      {loading && <div style={{ padding: 40 }}><Loader /></div>}
 
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569', textAlign: 'left' }}>
-                <th style={{ padding: '10px 14px' }}>STUDENT ID</th>
-                <th style={{ padding: '10px 14px' }}>STUDENT NAME</th>
-                <th style={{ padding: '10px 14px' }}>SESSIONS</th>
-                <th style={{ padding: '10px 14px' }}>PRESENT</th>
-                <th style={{ padding: '10px 14px' }}>ABSENT</th>
-                <th style={{ padding: '10px 14px' }}>LATE</th>
-                <th style={{ padding: '10px 14px' }}>ATTENDANCE %</th>
-                <th style={{ padding: '10px 14px' }}>QUOTA CONSUMED</th>
-                <th style={{ padding: '10px 14px' }}>STATUS TIER</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reportData?.studentReports && reportData.studentReports.length > 0 ? (
-                reportData.studentReports.map((s) => {
-                  const isHigh = s.attendancePercentage >= 90;
-                  const isMed = s.attendancePercentage >= 75 && s.attendancePercentage < 90;
-                  return (
-                    <tr key={s.studentId} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span style={{ fontFamily: 'monospace', fontWeight: 700, backgroundColor: '#F1F5F9', padding: '2px 6px', borderRadius: '4px' }}>
-                          {s.studentCode}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0F172A' }}>
-                        {s.studentName}
-                      </td>
-                      <td style={{ padding: '12px 14px', color: '#334155' }}>{s.totalSessions}</td>
-                      <td style={{ padding: '12px 14px', color: '#10B981', fontWeight: 700 }}>{s.presentCount}</td>
-                      <td style={{ padding: '12px 14px', color: '#EF4444', fontWeight: 700 }}>{s.absentCount}</td>
-                      <td style={{ padding: '12px 14px', color: '#F59E0B' }}>{s.lateCount}</td>
-                      <td style={{ padding: '12px 14px', fontWeight: 800 }}>
-                        <span style={{ color: isHigh ? '#10B981' : isMed ? '#F59E0B' : '#EF4444' }}>
-                          {s.attendancePercentage}%
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span
-                          style={{
-                            fontWeight: 800,
-                            backgroundColor: '#EFF6FF',
-                            color: '#1E40AF',
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                          }}
-                        >
-                          {s.quotaConsumed} Sessions
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '10px',
-                            backgroundColor: isHigh ? '#D1FAE5' : isMed ? '#FEF3C7' : '#FEE2E2',
-                            color: isHigh ? '#065F46' : isMed ? '#92400E' : '#991B1B',
-                          }}
-                        >
-                          {isHigh ? 'Consistent' : isMed ? 'Acceptable' : 'Attention Required'}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={9} style={{ padding: '30px', textAlign: 'center', color: '#94A3B8' }}>
-                    No student attendance records logged for this period. Mark attendance in the &quot;Attendance&quot; view to populate reports.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {!loading && report && (
+        <>
+          <div style={card}>
+            <div style={{ padding: '14px 20px', borderBottom: '1px solid #E2E8F0', fontWeight: 800, color: '#0F1E36' }}>
+              Students · {report.classesHeld} class{report.classesHeld === 1 ? '' : 'es'} held
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', color: '#475569', fontSize: 11.5 }}>
+                    <th style={th}>STUDENT</th>
+                    <th style={th}>CODE</th>
+                    <th style={th}>ATTENDED</th>
+                    <th style={th}>ATTENDANCE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.students.length === 0 ? (
+                    <tr><td colSpan={4} style={{ ...td, padding: 32, textAlign: 'center', color: '#64748B' }}>No students are enrolled.</td></tr>
+                  ) : (
+                    report.students.map((s) => (
+                      <tr key={s.id}>
+                        <td style={td}>
+                          <div style={{ fontWeight: 700, color: '#0F172A' }}>{s.name || '—'}</div>
+                          <div style={{ color: '#64748B' }}>{s.email}</div>
+                        </td>
+                        <td style={{ ...td, fontFamily: 'monospace' }}>{s.studentCode || '—'}</td>
+                        <td style={td}>{s.classesAttended} of {s.classesHeld}</td>
+                        <td style={{ ...td, fontWeight: 700, color: s.attendancePercent !== null && s.attendancePercent < 75 ? '#B91C1C' : '#0F172A' }}>
+                          {fmtPct(s.attendancePercent)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-      {/* 5. Table 2: Teacher Sessions Conducted (for Payroll/Salary) */}
-      <div
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '14px',
-          border: '1px solid #E2E8F0',
-          overflow: 'hidden',
-          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.02)',
-        }}
-      >
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0', backgroundColor: '#F8FAFC' }}>
-          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>
-            Faculty Conducted Sessions & Payroll Summary
-          </h3>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>
-            Completed hours, 1-on-1 vs group breakdown, and estimated honorarium for Salary Management.
-          </p>
-        </div>
-
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569', textAlign: 'left' }}>
-                <th style={{ padding: '10px 14px' }}>TCH CODE</th>
-                <th style={{ padding: '10px 14px' }}>EDUCATOR NAME</th>
-                <th style={{ padding: '10px 14px' }}>COMPLETED SESSIONS</th>
-                <th style={{ padding: '10px 14px' }}>1-ON-1 SESSIONS</th>
-                <th style={{ padding: '10px 14px' }}>GROUP BATCHES</th>
-                <th style={{ padding: '10px 14px' }}>RESCHEDULED / CANCELLED</th>
-                <th style={{ padding: '10px 14px' }}>BILLABLE HOURS</th>
-                <th style={{ padding: '10px 14px' }}>ESTIMATED HONORARIUM</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reportData?.teacherReports && reportData.teacherReports.length > 0 ? (
-                reportData.teacherReports.map((t) => {
-                  const estPayout = t.totalTeachingHours * 1000;
-                  return (
-                    <tr key={t.teacherId || t.teacherCode} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span style={{ fontFamily: 'monospace', fontWeight: 700, backgroundColor: '#EFF6FF', color: '#1E40AF', padding: '2px 6px', borderRadius: '4px' }}>
-                          {t.teacherCode}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0F172A' }}>
-                        {t.teacherName}
-                      </td>
-                      <td style={{ padding: '12px 14px', color: '#10B981', fontWeight: 700 }}>
-                        {t.completedSessions}
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>{t.completed1on1}</td>
-                      <td style={{ padding: '12px 14px' }}>{t.completed1toN}</td>
-                      <td style={{ padding: '12px 14px', color: '#64748B' }}>{t.rescheduledOrCancelled}</td>
-                      <td style={{ padding: '12px 14px', fontWeight: 800, color: '#0F172A' }}>
-                        {t.totalTeachingHours} hrs
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span style={{ fontWeight: 800, color: '#2563EB' }}>
-                          ₹{estPayout.toLocaleString()}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={8} style={{ padding: '30px', textAlign: 'center', color: '#94A3B8' }}>
-                    No educator sessions logged for this period.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          <div style={card}>
+            <div style={{ padding: '14px 20px', borderBottom: '1px solid #E2E8F0', fontWeight: 800, color: '#0F1E36' }}>Classes held</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', color: '#475569', fontSize: 11.5 }}>
+                    <th style={th}>CLASS</th>
+                    <th style={th}>TEACHER</th>
+                    <th style={th}>STARTED</th>
+                    <th style={th}>MINUTES</th>
+                    <th style={th}>PRESENT</th>
+                    <th style={th}>MARKED BY</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.classes.length === 0 ? (
+                    <tr><td colSpan={6} style={{ ...td, padding: 32, textAlign: 'center', color: '#64748B' }}>No class has been held yet.</td></tr>
+                  ) : (
+                    report.classes.map((c) => (
+                      <tr key={c.id}>
+                        <td style={{ ...td, fontWeight: 700, color: '#0F172A' }}>{c.title}</td>
+                        <td style={td}>{c.teacherName || '—'}</td>
+                        <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtDate(c.startedAt)}</td>
+                        <td style={td}>{c.durationMinutes ?? '—'}</td>
+                        <td style={td}>{c.present} of {c.enrolled}</td>
+                        <td style={td}>{c.source === 'teacher' ? 'Teacher' : 'Live-class join log'}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };
+
+export default AttendanceReportView;
